@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brew Works 2 音の試聴</title>
+<meta name="claude:search" content="ビール醸造ゲームの音の方向性を決めるための試聴ページ。BGMの3つの雰囲気を、通常・ラッシュ・フィーバーの3段階で切り替えて聴ける。作業ごとの効果音とご褒美の演出音をボタンで鳴らせる。サウンドボード、効果音サンプル集。">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe3cc,#2a201b);--card:light-dark(#fbf4e6,#3a2e27);--ink:light-dark(#3a2e27,#fbf4e6);--sub:light-dark(#7a6656,#d9c7ad);--brick:#a8553b;--yel:#f2b33d;--yelS:#d6962a;--hop:#8cc152;--red:#d9533f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--brick);color:#fbf4e6;padding:28px 16px 20px}
+.w{max-width:1100px;margin:0 auto;padding:0 16px}
+header .w{padding:0}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800}
+header p{margin:0;max-width:60ch;opacity:.92}
+canvas{display:block;width:100%;height:70px;margin-top:16px}
+h2{font-size:24px;margin:32px 0 6px}
+.lead{color:var(--sub);margin:0 0 14px;max-width:70ch}
+.bgm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;padding:16px}
+.card h3{margin:0 0 4px;font-size:19px}
+.card p{margin:0 0 12px;color:var(--sub);font-size:15px}
+.rec{display:inline-block;background:var(--hop);color:#26401a;border-radius:99px;padding:1px 10px;font-size:13px;margin-left:6px;vertical-align:2px}
+button{font:inherit;min-height:44px;border:0;border-radius:10px;cursor:pointer;background:var(--yel);color:#3a2e27;padding:8px 14px;box-shadow:0 3px 0 var(--yelS)}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--yelS)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.on{background:var(--red);color:#fff;box-shadow:0 3px 0 #b33f2e}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.lay button{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--yelS)}
+.lay button.on{background:var(--yelS);color:#3a2e27;box-shadow:none}
+.lay{margin:12px 0 0}
+.grp{margin-top:22px}
+.grp h3{font-size:18px;margin:0 0 8px}
+.se{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.se button{text-align:left;display:flex;flex-direction:column;gap:2px;background:var(--card);color:var(--ink);box-shadow:0 3px 0 light-dark(#e2c48e,#1d1612)}
+.se button b{font-size:16px}.se button span{font-size:13px;color:var(--sub)}
+.se button.big{background:var(--yel);color:#3a2e27;box-shadow:0 3px 0 var(--yelS)}
+.se button.big span{color:#5a4330}
+.vol{display:flex;align-items:center;gap:10px;margin-top:14px;color:#fbf4e6}
+input[type=range]{width:180px;accent-color:var(--yel)}
+footer{color:var(--sub);font-size:13px;padding:30px 16px 40px;text-align:center}
+</style></head><body>
+<header><div class="w">
+<h1>音の試聴</h1>
+<p>BGM 3案と効果音のサンプルです。ぜんぶプログラムで鳴らしている仮の音で、録音ファイルは使っていません。スマホはマナーモードを切って聴いてください。</p>
+<canvas id="viz"></canvas>
+<div class="vol"><label for="vol">音量</label><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"><button id="stop">全部止める</button></div>
+</div></header>
+<main class="w">
+<h2>BGM：どの雰囲気にする？</h2>
+<p class="lead">再生中に「通常／ラッシュ／フィーバー」を押すと、楽器が重なってテンポが上がります。忙しくなるほど音も盛り上がる、という仕組みの試しです。</p>
+<div class="bgm" id="bgm"></div>
+<h2>効果音</h2>
+<p class="lead">黄色はご褒美の音（いちばん派手）。ほかは作業の音で、本物っぽい音（泡・金属・炭酸）を目指しています。</p>
+<div id="se"></div>
+</main>
+<footer>サンプルの音は仮です。決まった方向性でゲーム用に作り直します。</footer>
+<script>
+{
+let ac=null,out,an,nbuf;
+const mtof=m=>440*2**((m-69)/12);
+function A(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();const comp=ac.createDynamicsCompressor();out=ac.createGain();out.gain.value=+vol.value;an=ac.createAnalyser();an.fftSize=256;out.connect(comp);comp.connect(an);an.connect(ac.destination);nbuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;drawViz()}if(ac.state==='suspended')ac.resume();return ac.currentTime+0.03}
+function env(g,t,v,a,d){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
+function tone(t,f,d,v=.2,type='sine',o={}){const s=ac.createOscillator(),g=ac.createGain();s.type=type;s.frequency.setValueAtTime(f,t);if(o.to)s.frequency.exponentialRampToValueAtTime(o.to,t+(o.st||d));if(o.vib){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=5.5;lg.gain.value=f*.012;l.connect(lg);lg.connect(s.frequency);l.start(t);l.stop(t+d+.1)}let n=s;if(o.lp){const fl=ac.createBiquadFilter();fl.type='lowpass';fl.frequency.setValueAtTime(o.lp,t);if(o.lpTo)fl.frequency.exponentialRampToValueAtTime(o.lpTo,t+d);s.connect(fl);n=fl}n.connect(g);g.connect(o.dest||out);env(g,t,v,o.a||.005,d);s.start(t);s.stop(t+d+.05)}
+function noise(t,d,v=.2,ft='bandpass',f=1000,o={}){const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf;s.loop=true;fl.type=ft;fl.frequency.setValueAtTime(f,t);if(o.to)fl.frequency.exponentialRampToValueAtTime(o.to,t+d);fl.Q.value=o.q||1;s.connect(fl);fl.connect(g);g.connect(o.dest||out);env(g,t,v,o.a||.005,d);s.start(t,Math.random());s.stop(t+d+.05)}
+function metal(t,f,d,v=.12){[1,2.76,5.4,8.93].forEach((r,i)=>tone(t,f*r,d/(1+i*.6),v/(1+i),'sine'))}
+function coin(t,v=.13){tone(t,1568,.07,v,'square',{lp:5000});tone(t+.07,2093,.35,v,'square',{lp:5000});tone(t+.07,4186,.2,v*.3)}
+function arp(t,notes,gap,d,v,type='triangle'){notes.forEach((m,i)=>tone(t+i*gap,mtof(m),d,v,type))}
+function sparkle(t,n=6,v=.05){for(let i=0;i<n;i++)tone(t+i*.05+Math.random()*.03,mtof(96+[0,4,7,11,12,16][i%6]),.25,v,'sine')}
+function thump(t,v=.5){tone(t,140,.18,v,'sine',{to:45,st:.15})}
+function brass(t,ms,d,v=.07){ms.forEach(m=>{tone(t,mtof(m),d,v,'sawtooth',{lp:600,lpTo:2400,a:.03});tone(t,mtof(m)*1.006,d,v*.6,'sawtooth',{lp:900,a:.03})})}
+function cheer(t,d=1.2){for(let i=0;i<8;i++)noise(t+i*.08,d-.3,.035,'bandpass',600+Math.random()*900,{q:3,a:.15})}
+let combo=0;const scale=[0,2,4,5,7,9,11,12,14,16,17,19];
+const SE=[
+{g:'さわる',l:[
+['タップ','ボタン・設備を選ぶ',t=>tone(t,1200,.05,.2,'sine',{to:900})],
+['決定','作業スタート',t=>{tone(t,880,.06,.12,'triangle');tone(t+.06,1318,.1,.12,'triangle')}],
+['もどる','とじる・キャンセル',t=>{tone(t,700,.06,.1,'triangle');tone(t+.06,520,.1,.1,'triangle')}]]},
+{g:'作る',l:[
+['麦芽を入れる','袋からザラザラ',t=>{for(let i=0;i<10;i++)noise(t+i*.035,.06,.3,'bandpass',1800-i*80,{q:2})}],
+['ミル（粉砕）','長押し中のゴリゴリ',t=>{noise(t,.9,.18,'lowpass',380,{a:.08});for(let i=0;i<14;i++)noise(t+i*.06,.04,.08,'bandpass',900,{q:4});tone(t,55,.9,.06,'sawtooth',{lp:200,a:.08})}],
+['火をつける','マッシュ・煮沸のゴォー',t=>{noise(t,1.1,.4,'lowpass',500,{a:.25,to:800});tone(t,900,.05,.05,'square',{lp:3000})}],
+['ぐつぐつ','煮沸中の泡',t=>{for(let i=0;i<14;i++){const s=t+i*.08+Math.random()*.05;tone(s,200+Math.random()*250,.07,.12,'sine',{to:500+Math.random()*300,st:.06})}}],
+['ホップ投入','ぽふっ',t=>{noise(t,.12,.18,'lowpass',900);tone(t,200,.15,.25,'sine',{to:90})}],
+['吹きこぼれ注意','泡がふくらむ警告',t=>{for(let i=0;i<3;i++){tone(t+i*.22,988,.09,.08,'square',{lp:2500});tone(t+i*.22+.1,784,.09,.08,'square',{lp:2500})}}],
+['冷却','シューッと冷める',t=>noise(t,.8,.12,'highpass',3000,{to:1200,a:.03})],
+['酵母を入れる','ぽちゃん',t=>{tone(t,500,.09,.2,'sine',{to:1500,st:.06});tone(t+.05,1200,.12,.08,'sine',{to:700})}]]},
+{g:'発酵',l:[
+['ぷくぷく','発酵中（エアロック）',t=>{for(let i=0;i<3;i++)tone(t+i*.35,260,.09,.2,'sine',{to:700,st:.07})}],
+['ドライホップ','ふたを開けて投げ込む',t=>{metal(t,420,.25,.08);for(let i=0;i<3;i++){noise(t+.15+i*.16,.1,.14,'lowpass',900);tone(t+.15+i*.16,180,.12,.18,'sine',{to:90})}}],
+['おりびき','ごぼごぼ抜ける',t=>{for(let i=0;i<9;i++)tone(t+i*.1,120+Math.random()*60,.1,.2,'sine',{to:260,st:.08})}],
+['ガス入れ','圧が上がる',t=>{noise(t,1,.35,'bandpass',900,{to:4200,q:3,a:.05});tone(t,300,1,.03,'sine',{to:1200})}]]},
+{g:'詰める・洗う',l:[
+['ケグを置く','ゴトン＋金属音',t=>{thump(t,.5);metal(t+.01,330,.5,.1)}],
+['ケグが満タン','ちょうどの合図',t=>{noise(t,.4,.25,'bandpass',1500,{to:2600});tone(t+.35,1046,.12,.1,'triangle');tone(t+.45,1568,.25,.1,'triangle')}],
+['缶の封','カシャン',t=>{noise(t,.05,.2,'highpass',4000);metal(t+.02,1250,.2,.08);thump(t,.2)}],
+['こする（洗浄）','ゴシゴシ',t=>{for(let i=0;i<4;i++)noise(t+i*.18,.15,.35,'bandpass',i%2?1400:2200,{to:i%2?2200:1400,q:2,a:.04})}],
+['殺菌OK','きれいになった',t=>{noise(t,.3,.06,'highpass',5000,{to:9000});sparkle(t+.15,4,.03)}]]},
+{g:'売る',l:[
+['注ぐ','グラスが満ちる音',t=>{noise(t,1.3,.7,'bandpass',350,{to:1800,q:4,a:.05});for(let i=0;i<8;i++)tone(t+.3+i*.12,900+i*120,.04,.04,'sine',{to:1500+i*150})}],
+['乾杯','グラスのカチン',t=>{[2600,3920,5240].forEach((f,i)=>{tone(t,f,.7/(1+i*.5),.07/(1+i));tone(t+.03,f*1.04,.6/(1+i*.5),.05/(1+i))})}],
+['コイン','1杯ぶん',t=>coin(t)],
+['コインがたくさん','満席の会計',t=>{for(let i=0;i<10;i++)coin(t+i*.07+Math.random()*.03,.07)}],
+['お客さん来店','入口のベル',t=>{metal(t,1760,.6,.06);metal(t+.12,1318,.7,.05)}],
+['待ちきれない','お客さんが怒りそう',t=>{tone(t,330,.15,.12,'square',{lp:900});tone(t+.18,311,.25,.12,'square',{lp:900})}]]},
+{g:'判定',l:[
+['パーフェクト','キラーン＋上がる音',t=>{arp(t,[84,88,91,96],.05,.25,.12);sparkle(t+.18,6,.05)}],
+['グッド','ふつうの成功',t=>{tone(t,mtof(79),.1,.12,'triangle');tone(t+.08,mtof(84),.2,.12,'triangle')}],
+['ミス','やさしい失敗（責めない）',t=>{tone(t,220,.25,.12,'sawtooth',{to:130,lp:700})}],
+['コンボ','押すたびに音が上がる（6回で一周）',t=>{const m=72+scale[combo%12];tone(t,mtof(m),.15,.14,'triangle');tone(t,mtof(m+12),.12,.05,'sine');if(combo%6===5)sparkle(t+.1,5,.05);combo=(combo+1)%12}]]},
+{g:'ご褒美（いちばん派手）',big:1,l:[
+['特注の納品','クラクション → ケグ積み込み → 出発 → ファンファーレ → コインの雨',t=>{
+ tone(t,220,.35,.08,'sawtooth',{lp:1500});tone(t,277,.35,.08,'sawtooth',{lp:1500});
+ for(let i=0;i<6;i++){thump(t+.45+i*.13,.45);metal(t+.46+i*.13,300+i*15,.25,.05)}
+ noise(t+1.3,.9,.12,'lowpass',200,{to:900,a:.2});tone(t+1.3,50,.9,.08,'sawtooth',{to:90,lp:300});
+ const f=t+2.1;brass(f,[60,64,67],.18);brass(f+.2,[60,64,67],.18);brass(f+.4,[65,69,72],.3);brass(f+.75,[67,71,74,79],1.1,.08);
+ thump(f,.5);thump(f+.4,.5);thump(f+.75,.6);noise(f+.75,1.4,.06,'highpass',6000);
+ for(let i=0;i<22;i++)coin(f+.9+i*.06+Math.random()*.04,.06);cheer(f+.8)}],
+['フィーバー開始','せり上がり → 店が光る',t=>{
+ noise(t,1,.1,'bandpass',300,{to:5000,q:2,a:.6});tone(t,mtof(60),1,.06,'sawtooth',{to:mtof(84),lp:3000});
+ const f=t+1;thump(f,.6);brass(f,[67,72,76],.15,.09);brass(f+.18,[67,72,76,79],.6,.09);noise(f,1,.06,'highpass',6000);cheer(f+.1);sparkle(f+.2,8,.05)}],
+['新スタイル発見','カードめくり → ジャン！',t=>{
+ for(let i=0;i<10;i++)noise(t+i*.06,.05,.05+i*.012,'bandpass',1500,{q:1.5});
+ noise(t+.65,.15,.15,'bandpass',800,{to:3000});
+ const f=t+.8;arp(f,[72,76,79,84,88],.04,1.2,.08,'triangle');brass(f,[60,67,76],1.2,.05);sparkle(f+.25,8,.05)}],
+['知識カード','ページをめくって、ひらめき',t=>{noise(t,.25,.08,'bandpass',2500,{to:900,q:1.2});tone(t+.25,mtof(81),.5,.08,'sine');tone(t+.33,mtof(88),.7,.08,'sine')}],
+['規模アップ','建物が大きくなる（いちばん大きいご褒美）',t=>{
+ for(let i=0;i<8;i++)thump(t+i*.12,.25+i*.04);noise(t,1,.05,'lowpass',300,{to:3000});
+ const f=t+1;const seq=[[60,64,67],[62,65,69],[64,67,71],[65,69,72,77]];seq.forEach((c,i)=>{brass(f+i*.22,c,i<3?.2:1.6,.08);thump(f+i*.22,.5)});
+ noise(f+.66,2,.07,'highpass',5000);cheer(f+.7,1.6);sparkle(f+.8,12,.05)}]]},
+{g:'トラブル',l:[
+['配管もれ','シューッ＋警告',t=>{for(let i=0;i<3;i++)noise(t+i*.25,.18,.12,'highpass',2500);tone(t,660,.15,.08,'square',{lp:2000});tone(t+.25,660,.15,.08,'square',{lp:2000})}],
+['なおった','トラブル解決',t=>{metal(t,880,.2,.06);arp(t+.08,[76,79,84],.06,.2,.1)}]]}
+];
+se.innerHTML=SE.map((g,gi)=>`<div class="grp"><h3>${g.g}</h3><div class="se">${g.l.map((s,i)=>`<button class="${g.big?'big':''}" data-g="${gi}" data-i="${i}"><b>${s[0]}</b><span>${s[1]}</span></button>`).join('')}</div></div>`).join('');
+se.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=A();SE[b.dataset.g].l[b.dataset.i][2](t)});
+
+/* BGM */
+const kick=(t,v=.45)=>tone(t,120,.22,v,'sine',{to:42,st:.18});
+const snare=(t,v=.12)=>{noise(t,.14,v,'bandpass',1800,{q:.8});tone(t,190,.08,v*.8,'triangle')};
+const rim=(t,v=.08)=>{tone(t,1700,.03,v,'square',{lp:3000});noise(t,.03,v,'bandpass',2500,{q:3})};
+const hat=(t,v=.04,d=.04)=>noise(t,d,v,'highpass',8000);
+const shaker=(t,v=.035)=>noise(t,.06,v,'bandpass',6000,{q:1.5,a:.02});
+const clap=(t,v=.08)=>{for(let i=0;i<3;i++)noise(t+i*.012,.09,v,'bandpass',1400,{q:1.2})};
+const ep=(t,m,d,v)=>{tone(t,mtof(m),d,v,'sine',{a:.01});tone(t,mtof(m+12),d*.4,v*.25,'triangle')};
+const pluck=(t,m,d,v)=>{tone(t,mtof(m),d,v,'triangle');tone(t,mtof(m),d*.5,v*.5,'sawtooth',{lp:2200,lpTo:400})};
+const bass=(t,m,d,v=.16,type='triangle')=>tone(t,mtof(m),d,v,type,type==='sawtooth'?{lp:500,lpTo:200}:{});
+const lead=(t,m,d,v=.06)=>tone(t,mtof(m),d,v,'sine',{vib:1,a:.03});
+const bell=(t,m,d,v=.05)=>{tone(t,mtof(m),d,v,'sine');tone(t,mtof(m)*3.01,d*.4,v*.3,'sine')};
+const STY=[
+{n:'A チル',d:'夜のタップルーム。ローファイ・ジャズ。ゆったり、長く聴いても疲れない。',bpm:84,sw:.12,
+ ch:[[62,65,69,72,76],[55,59,65,69,74],[60,64,67,71,74],[57,60,64,67,71]],bs:[38,43,36,33],
+ mel:[76,null,74,72,null,69,72,null,74,null,null,72,69,null,67,null],
+ step(s,t,c,L,b){const C=this.ch[c],sp=b;
+  if(s===0||s===10){kick(t,.35)}if(s===4||s===12)rim(t);
+  if(s===0)C.forEach((m,i)=>ep(t+i*.012,m,sp*7,.045));if(s===7)C.slice(1).forEach(m=>ep(t,m,sp*3,.03));
+  if(s===0)bass(t,this.bs[c],sp*5);if(s===6)bass(t,this.bs[c]+7,sp*2);if(s===10)bass(t,this.bs[c]+12,sp*3,.12);
+  if(L>=1){if(s%2===0)hat(t,.03);if(s===14)kick(t,.25)}
+  if(L>=2){const m=this.mel[(s+c*16)%16+0];if(m&&s%1===0)bell(t,m+(c===3?-2:0),sp*3);if(s%4===2)shaker(t)}}},
+{n:'B ファンク',d:'にぎやかなブルワリー。ベースとオルガンでノリよく。忙しさに合う。',bpm:108,sw:.04,
+ ch:[[57,60,64,67],[62,66,69,72],[57,60,64,67],[53,57,60,64]],bs:[33,38,33,29],
+ bp:[0,null,null,12,null,null,7,null,10,null,12,null,null,7,null,3],
+ mel:[81,null,79,81,null,84,null,81,79,null,76,null,79,null,null,null],
+ step(s,t,c,L,b){const C=this.ch[c],sp=b;
+  if(s===0||s===8||(L>=1&&(s===10)))kick(t,.45);if(s===4||s===12)snare(t,.13);
+  const o=this.bp[s];if(o!==null)bass(t,this.bs[c]+o,sp*1.4,.18,'sawtooth');
+  if(s%2===0)hat(t,s%4===2?.05:.03);
+  if(s===2||s===7||s===11)C.forEach(m=>tone(t,mtof(m),sp*.7,.03,'square',{lp:1800}));
+  if(L>=1){if(s%2===1)hat(t,.025);if(s===0)C.forEach(m=>tone(t,mtof(m),sp*15,.018,'sawtooth',{lp:900,a:.2}))}
+  if(L>=2){if(s===4||s===12)clap(t);const m=this.mel[s];if(m)tone(t,mtof(m+(c===1?2:c===3?-4:0)),sp*1.6,.05,'sawtooth',{lp:2600,a:.01})}}},
+{n:'C アコースティック',d:'昼の醸造所。ギターの爪弾きと手拍子。あたたかく、のどか。',bpm:100,sw:.08,
+ ch:[[48,55,60,64,67],[43,50,55,59,62],[45,52,57,60,64],[41,48,53,57,60]],bs:[36,31,33,29],
+ ar:[0,2,3,4,1,3,2,4,0,2,3,4,1,3,4,2],
+ mel:[76,null,79,null,76,74,72,null,74,null,76,null,72,null,null,null],
+ step(s,t,c,L,b){const C=this.ch[c],sp=b;
+  pluck(t,C[this.ar[s]],sp*3,.07);
+  if(s===0||s===8)bass(t,this.bs[c]+(s===8?7:0),sp*6,.13);
+  if(s%2===0)shaker(t,.03);if(s===0)kick(t,.25);
+  if(L>=1){if(s===4||s===12)clap(t,.07);if(s===10)kick(t,.2)}
+  if(L>=2){const m=this.mel[s];if(m)lead(t,m+(c===1?-1:c===3?-3:0),sp*2.2)}}}
+];
+const LAY=['通常','ラッシュ','フィーバー'],TM=[1,1.07,1.14];
+let cur=-1,layer=0,stepN=0,next=0,timer=null;
+bgm.innerHTML=STY.map((s,i)=>`<div class="card"><h3>${s.n}${i===1?'<span class="rec">おすすめ</span>':''}</h3><p>${s.d}</p><div class="row"><button data-p="${i}">▶ 再生</button></div><div class="row lay" data-l="${i}">${LAY.map((l,j)=>`<button data-lay="${j}" class="${j===0?'on':''}">${l}</button>`).join('')}</div></div>`).join('');
+function sched(){const s=STY[cur],b=60/(s.bpm*TM[layer])/4;while(next<ac.currentTime+.15){const st=stepN%16,c=Math.floor(stepN/16)%4;const t=next+(st%2?s.sw*b*2:0);s.step(st,t,c,layer,b);next+=b;stepN++}}
+function stopBgm(){clearInterval(timer);timer=null;cur=-1;document.querySelectorAll('[data-p]').forEach(x=>{x.classList.remove('on');x.textContent='▶ 再生'})}
+bgm.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=A();
+ if(b.dataset.p!==undefined){const i=+b.dataset.p;const was=cur===i;stopBgm();if(was)return;cur=i;stepN=0;next=t+.05;layer=+(document.querySelector(`[data-l="${i}"] .on`).dataset.lay);b.classList.add('on');b.textContent='■ 止める';timer=setInterval(sched,40);sched()}
+ else if(b.dataset.lay!==undefined){const box=b.parentNode;box.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(cur===+box.dataset.l){layer=+b.dataset.lay;if(layer===2)SE[6].l[1][2](t)}}});
+stop.onclick=()=>{stopBgm();if(ac){out.gain.setValueAtTime(0,ac.currentTime);setTimeout(()=>out.gain.setValueAtTime(+vol.value,ac.currentTime),200)}};
+vol.oninput=()=>{if(out)out.gain.value=+vol.value};
+const cv=viz,cx=cv.getContext('2d');
+function drawViz(){const w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=cv.clientHeight*devicePixelRatio;const d=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(d);cx.clearRect(0,0,w,h);const n=48,bw=w/n;for(let i=0;i<n;i++){const v=d[Math.floor(i*1.6)]/255;cx.fillStyle=i%7===3?'#8cc152':'#f2b33d';const bh=Math.max(3,v*h);cx.fillRect(i*bw+2,h-bh,bw-4,bh)}requestAnimationFrame(drawViz)}
+(()=>{const w=cv.width=cv.clientWidth,h=cv.height=cv.clientHeight;for(let i=0;i<48;i++){cx.fillStyle='rgba(242,179,61,.5)';cx.fillRect(i*w/48+2,h-3,w/48-4,3)}})();
+}
+</script></body></html>
