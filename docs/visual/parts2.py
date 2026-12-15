@@ -65,9 +65,9 @@ def leg(x, y0, y1, w=5, col=None):
 
 # ================= ケグ =================
 def keg(cx, base, band, s=1.0):
-    on = LINE['on']; LINE['on'] = on and s >= .8   # 小さいときは中の線を省く
+    w = LINE['w']; LINE['w'] = w if s >= .8 else 1.1   # 小さいときは線を少し細く
     try: _keg(cx, base, band, s)
-    finally: LINE['on'] = on
+    finally: LINE['w'] = w
 def _keg(cx, base, band, s):
     rx, h = 14*s, 34*s; top = base-h-rx*K
     floor_shadow(cx, base, rx+3*s)
