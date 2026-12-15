@@ -1,7 +1,10 @@
 # Brew Works 2 見た目モック生成（ゲームコードではない。見た目を決めるための絵）
-# 使い方: python3 make.py  → *.svg を出す。PNG は render.js で。
+# 使い方: python3 make.py  → *.svg を出す。PNG は render.cjs で。
 import parts_base as P
-from parts_base import C, a, el, rect, path, gshadow, cyl, keg, sack, hopc, jar, person
+from parts_base import C, a, el, rect, path, gshadow, cyl, sack, hopc, jar
+import parts2 as Q
+Q.o = P.o   # 同じ出力先に描く
+from parts2 import keg, person as person2
 
 W, H = 390, 844
 FONT = 'font-family="Hiragino Sans,Noto Sans CJK JP,IPAGothic,WenQuanYi Zen Hei,sans-serif"'
@@ -81,10 +84,10 @@ def coin_pop(cx, cy, val):
 def sackpile(cx, base, col, n=3):
     for k in range(n): sack(cx-14+k*14, base-(k % 2)*4, col)
 
-def mill2(cx, base): P.mill(cx, base)
-def mash2(cx, base): P.mash(cx, base)
-def kettle2(cx, base): P.kettle(cx, base)
-def chiller2(cx, base): P.chiller(cx, base)
+def mill2(cx, base): Q.mill(cx, base)
+def mash2(cx, base): Q.mash_tun(cx, base)
+def kettle2(cx, base): Q.kettle(cx, base)
+def chiller2(cx, base): Q.chiller(cx, base)
 
 # ---------- UI（上下の帯、名札、横の矢印） ----------
 ICON = {  # 線アイコン（24x24）
@@ -114,7 +117,7 @@ def bottom_bar():
         text(x+42.5, 829, lab, 10, C['ink'] if on else '#fff', 800, 'middle')
 
 def plate(x, y, s, dark=False):
-    w = 12*len(s)+18
+    w = 12*len(s)+18; x = W-30-w   # 右上に寄せる（左は部品の名札とぶつかるので）
     rect(x, y, w, 20, 'rgba(58,46,39,.78)' if not dark else 'rgba(251,244,230,.9)', 10)
     text(x+w/2, y+14, s, 10.5, C['cream'] if not dark else C['ink'], 800, 'middle')
 
@@ -138,11 +141,10 @@ ROWS = dict(shop=(56, 226), tap=(226, 286), fridge=(286, 386), ferm=(386, 536), 
 def row_contents(night_shop):
     y0, y1 = ROWS['shop']
     # 店：カウンターの奥にお客さん
-    for i, (sx, col, colS, cap, capS) in enumerate(((60, '#8e5ad6', '#7346b8', '#3a3a3a', '#2a2a2a'),
-            (150, '#3e9e9a', '#2f7f7c', C['red'], C['redS']), (240, C['yel'], C['yelS'], C['blue'], C['blueS']), (326, C['green'], C['greenS'], C['hair'], C['ink']))):
-        S(sx, y1-26, .78, lambda sx=sx, col=col, colS=colS, cap=cap, capS=capS: person(sx, y1-26, col, colS, cap, capS))
+    for sx, col, hr in ((60, '#8e5ad6', 'bob'), (150, '#3e9e9a', 'bun'), (240, C['yel'], 'long'), (326, C['red'], 'curly')):
+        person2(sx, y1-26, col, hr, s=.85)
     counter2(195, y1+2, 330)
-    for gx, gc in ((70, C['beer']), (160, C['stout']), (250, C['red']), (336, C['beer'])): glass(gx, y1-52, gc, .9)
+    for gx, gc in ((82, C['beer']), (172, C['stout']), (262, C['red']), (348, C['beer'])): Q.pint(gx, y1-50, gc, .9)
     coin_pop(70, y0+40, 24); coin_pop(250, y0+26, 60)
     # タップ
     ty0, ty1 = ROWS['tap']
@@ -153,8 +155,8 @@ def row_contents(night_shop):
     keg(310, fy1-10, C['steelD'], .9); keg(336, fy1-14, C['steelD'], .9); keg(358, fy1-8, C['steelD'], .9)
     # ファーメンター
     my0, my1 = ROWS['ferm']
-    S(80, my1-6, .56, lambda: ferm(80, my1-6, C['beer'], 'ペール', .8))
-    S(160, my1-6, .56, lambda: ferm(160, my1-6, C['stout'], 'スタウト', .45))
+    S(80, my1-6, .6, lambda: Q.fermenter(80, my1-6, C['beer'], 'ペール', .8))
+    S(160, my1-6, .6, lambda: Q.fermenter(160, my1-6, C['stout'], 'スタウト', .45))
     bubble(190, my0+30, 'ドライホップ！')
     empty_slot(265, my1-10, 52, 84); empty_slot(335, my1-10, 52, 84)
     # ブリューハウス
@@ -167,8 +169,7 @@ def row_contents(night_shop):
     for k in range(3): S(196+k*16, ay1-12, 1, lambda k=k: hopc(196+k*16, ay1-12))
     for k, jc in enumerate((C['blue'], '#8e5ad6')): jar(270+k*22, ay1-12, jc)
     # スタッフ
-    S(186, by1-4, .7, lambda: person(186, by1-4, C['red'], C['redS'], C['green'], C['greenS'], apron=True,
-        carry=lambda x, y: [sack(x, y+6-k*15, C['yel']) for k in range(2)]))
+    person2(176, by1-4, C['blue'], 'short', apron=C['green'], s=.75)
 
 # ================= 案A：明るい工場（1と同じ一続きの床） =================
 def screen_a():
@@ -249,34 +250,6 @@ def palette():
             rect(x+k*58, y+20, 52, 40, C[key], 8); text(x+k*58+26, y+74, C[key], 8.5, C['ink'], 600, 'middle', .6)
     end('palette.svg')
 
-# ================= パーツ一覧 =================
-def parts_sheet():
-    begin(780, 1000)
-    rect(0, 0, 780, 1000, C['floor'])
-    text(24, 40, '主要パーツ（光は左上・右1/3が影・輪郭線なし）', 20, C['ink'], 900)
-    items = [
-        (90, 290, 1, lambda: P.mill(90, 290), 'ミル'), (250, 290, 1, lambda: P.mash(250, 290), 'マッシュタン'),
-        (420, 290, 1, lambda: P.kettle(420, 290), 'ケトル（銅）'), (600, 290, 1, lambda: P.chiller(600, 290), '熱交換器'),
-        (90, 560, 1, lambda: ferm(90, 560, C['beer'], 'ペール', .8), '発酵タンク'),
-        (250, 560, 1, lambda: ferm(250, 560, C['stout'], 'スタウト', .4), '（液面＝進み具合）'),
-        (420, 560, 1, lambda: empty_slot(420, 540, 80, 150), '空き（買える場所）'),
-        (630, 560, 1, lambda: walkin(530, 380, 200, 170), '冷蔵庫'),
-    ]
-    for cx, base, sc, f, lab in items:
-        S(cx, base, sc, f); text(cx, base+28, lab, 13, C['ink'], 800, 'middle')
-    # 3段目：タップ・カウンター・ケグ・材料・人
-    tapwall(40, 680, 220, [C['beer'], C['stout'], C['red'], C['green']]); text(150, 760, 'タップ（取っ手の色＝ビール）', 13, C['ink'], 800, 'middle')
-    for k, kc in enumerate((C['yel'], C['stout'], C['red'])): keg(320+k*34, 740, kc)
-    keg(422, 740, C['steelD']); text(372, 760, 'ケグ（帯＝中身／灰＝空）', 13, C['ink'], 800, 'middle')
-    sackpile(520, 740, C['yel']); hopc(590, 740); jar(626, 740, C['blue']); text(580, 760, '麦芽・ホップ・酵母', 13, C['ink'], 800, 'middle')
-    person(80, 940, C['red'], C['redS'], C['green'], C['greenS'], apron=True); text(80, 966, 'スタッフ', 13, C['ink'], 800, 'middle')
-    person(160, 940, '#8e5ad6', '#7346b8', '#3a3a3a', '#2a2a2a'); person(220, 940, '#3e9e9a', '#2f7f7c', C['red'], C['redS']); text(190, 966, 'お客さん', 13, C['ink'], 800, 'middle')
-    for k, gc in enumerate((C['beer'], C['stout'], C['red'])): glass(290+k*26, 940, gc, 1.2)
-    coin_pop(400, 900, 60); text(340, 966, 'グラス・コイン', 13, C['ink'], 800, 'middle')
-    rect(460, 870, 300, 56, C['ink'], 14)
-    for i, ic in enumerate(('staff', 'up', 'book', 'gear', 'medal', 'yeast')): icon(ic, 476+i*48, 886, C['yel'] if i == 1 else '#fff')
-    text(610, 966, 'UIは線アイコン', 13, C['ink'], 800, 'middle')
-    end('parts.svg')
-
 if __name__ == '__main__':
-    screen_a(); screen_b(); palette(); parts_sheet()
+    screen_a(); screen_b(); palette()
+    import sheet2  # 部品一覧 parts.svg
