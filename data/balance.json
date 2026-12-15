@@ -1,0 +1,233 @@
+{
+  "_about": "Brew Works 2 の数値表（1つの設定ファイル）。説明は docs/design/11-numbers.md。tools/balance_sim.py がこのファイルを読んで自動プレイする。時間はすべて秒、お金はコイン。",
+
+  "base": {
+    "cup_coin": 1000,
+    "cup_L": 0.5,
+    "keg_L": 20,
+    "brew_sec": 12,
+    "ferm_sec": 90,
+    "first_batches_half_time": 2,
+    "keg_roundtrip_sec": 150,
+    "group_per_seat_sec": 0.03,
+    "cups_per_group": 2,
+    "rush_avg_mult": 1.15,
+    "tap_variety_bonus": 0.05,
+    "attention": 0.8,
+    "overload_quality_loss": 0.15,
+    "work_sec": { "brewhouse": 8, "fermenter": 5, "fill": 2, "kegwash": 4, "pour": 1.5, "ship": 5, "canning": 3, "barrel": 4 },
+    "pour_combo_bonus": 0.3,
+    "offline_rate": 0.25,
+    "offline_max_sec": 14400
+  },
+
+  "quality": {
+    "_q": "品質は 0〜1 の点。星の区切りと売値倍率",
+    "star_cut": [0.3, 0.5, 0.7, 0.85],
+    "star_mult": [0.9, 1.0, 1.1, 1.25, 1.4],
+    "manual_base": 0.35,
+    "manual_per_skill": 0.6,
+    "staff_base": 0.5,
+    "staff_per_lv": 0.04,
+    "staff_cap": 0.8,
+    "machine_base": 0.4,
+    "machine_per_lv": 0.05,
+    "machine_cap": 0.95,
+    "grade_per_lv": 0.02,
+    "study_zone_bonus": 0.05,
+    "star4_count_cut": 0.7
+  },
+
+  "scales": [
+    { "lv": 1, "id": "home",     "name": "自家醸造",     "vol": 20,    "unit": 1,   "tanks_max": 2,  "seats": 6,  "taps": 2, "staff_max": 0,  "kegs": 6,
+      "cost": 0, "need": {} },
+    { "lv": 2, "id": "nano",     "name": "ナノ",         "vol": 200,   "unit": 5,   "tanks_max": 4,  "seats": 10, "taps": 3, "staff_max": 3,  "kegs": 30,
+      "cost": 1.4e+06, "need": { "styles": 2 } },
+    { "lv": 3, "id": "craft",    "name": "クラフト",     "vol": 1000,  "unit": 25,  "tanks_max": 6,  "seats": 16, "taps": 4, "staff_max": 5,  "kegs": 150,
+      "cost": 1.3e+08, "need": { "styles": 5, "star4": 5 } },
+    { "lv": 4, "id": "regional", "name": "リージョナル", "vol": 5000,  "unit": 125, "tanks_max": 10, "seats": 24, "taps": 5, "staff_max": 9,  "kegs": 750,
+      "cost": 1.4e+10, "need": { "styles": 9, "specials": 10 } },
+    { "lv": 5, "id": "mega",     "name": "大規模",       "vol": 20000, "unit": 500, "tanks_max": 12, "seats": 34, "taps": 6, "staff_max": 14, "kegs": 3000,
+      "cost": 9.6e+11, "need": { "styles": 14, "contest": 1 } }
+  ],
+
+  "ingredients": [
+    { "id": "base_malt",    "group": "malt",  "name": "ベースモルト",        "scale": 1, "cost": 0 },
+    { "id": "bitter_hop",   "group": "hop",   "name": "ビタリングホップ",    "scale": 1, "cost": 0 },
+    { "id": "ale_yeast",    "group": "yeast", "name": "万能エール酵母",      "scale": 1, "cost": 0 },
+    { "id": "tap_water",    "group": "water", "name": "水道水",              "scale": 1, "cost": 0 },
+    { "id": "caramel_malt", "group": "malt",  "name": "カラメルモルト",      "scale": 1, "cost": 15000 },
+    { "id": "aroma_hop",    "group": "hop",   "name": "アロマホップ",        "scale": 1, "cost": 25000 },
+    { "id": "roast_barley", "group": "malt",  "name": "ローストバーレイ",    "scale": 1, "cost": 40000 },
+    { "id": "choc_malt",    "group": "malt",  "name": "チョコレートモルト",  "scale": 1, "cost": 60000 },
+    { "id": "water_kit",    "group": "water", "name": "石膏・塩化カルシウム（水のつまみ）", "scale": 2, "cost": 2.0e5 },
+    { "id": "lager_yeast",  "group": "yeast", "name": "万能ラガー酵母",      "scale": 2, "cost": 4.0e5 },
+    { "id": "wheat_malt",   "group": "malt",  "name": "小麦麦芽",            "scale": 2, "cost": 6.0e5 },
+    { "id": "weizen_yeast", "group": "yeast", "name": "ヴァイツェン酵母",    "scale": 2, "cost": 9.0e5 },
+    { "id": "munich_malt",  "group": "malt",  "name": "ミュンヘンモルト",    "scale": 2, "cost": 1.2e6 },
+    { "id": "spice",        "group": "adj",   "name": "スパイス（コリアンダー・オレンジピール）", "scale": 2, "cost": 1.5e6 },
+    { "id": "oats",         "group": "malt",  "name": "オーツ",              "scale": 2, "cost": 2.0e6 },
+    { "id": "double_mash",  "group": "malt",  "name": "倍量仕込み（大きいマッシュタン）", "scale": 3, "cost": 3.0e7 },
+    { "id": "belgian_yeast","group": "yeast", "name": "ベルギー酵母",        "scale": 3, "cost": 4.0e7 },
+    { "id": "lactose",      "group": "adj",   "name": "ラクトース",          "scale": 3, "cost": 6.0e7 },
+    { "id": "coffee",       "group": "adj",   "name": "コーヒー",            "scale": 3, "cost": 8.0e7 },
+    { "id": "candi_sugar",  "group": "adj",   "name": "キャンディシュガー",  "scale": 3, "cost": 1.2e8 },
+    { "id": "dual_hop",     "group": "hop",   "name": "デュアルホップ",      "scale": 3, "cost": 1.5e8 },
+    { "id": "cacao",        "group": "adj",   "name": "カカオ",              "scale": 3, "cost": 2.0e8 },
+    { "id": "lacto",        "group": "yeast", "name": "乳酸菌",              "scale": 4, "cost": 4.0e9 },
+    { "id": "vanilla",      "group": "adj",   "name": "バニラ",              "scale": 4, "cost": 6.0e9 },
+    { "id": "fruit",        "group": "adj",   "name": "フルーツ",            "scale": 4, "cost": 9.0e9 },
+    { "id": "aged_hop",     "group": "hop",   "name": "エイジドホップ",      "scale": 5, "cost": 2.8e+12 },
+    { "id": "wild_yeast",   "group": "yeast", "name": "ワイルド酵母（ブレット）", "scale": 5, "cost": 5.3e+12 },
+    { "id": "fresh_hop",    "group": "hop",   "name": "フレッシュホップ（収穫期だけ）", "scale": 1, "cost": 0, "event": true }
+  ],
+
+  "styles": [
+    { "id": "pale_ale",       "name": "ペールエール",           "tier": 0, "price": 1.0,  "ferm": 1.0, "needs": ["base_malt", "bitter_hop", "ale_yeast"] },
+    { "id": "amber_ale",      "name": "アンバーエール",         "tier": 0, "price": 1.15, "ferm": 1.0, "needs": ["caramel_malt"] },
+    { "id": "stout",          "name": "スタウト",               "tier": 1, "price": 1.3,  "ferm": 1.0, "needs": ["roast_barley"] },
+    { "id": "porter",         "name": "ポーター",               "tier": 1, "price": 1.35, "ferm": 1.0, "needs": ["choc_malt"] },
+    { "id": "brown_ale",      "name": "ブラウンエール",         "tier": 1, "price": 1.4,  "ferm": 1.0, "needs": ["caramel_malt", "choc_malt"] },
+    { "id": "ipa",            "name": "IPA（ウエストコースト）", "tier": 1, "price": 1.6,  "ferm": 1.1, "needs": ["aroma_hop"] },
+    { "id": "pilsner",        "name": "ピルスナー",             "tier": 2, "price": 1.8,  "ferm": 1.5, "needs": ["lager_yeast"] },
+    { "id": "helles",         "name": "ヘレス",                 "tier": 2, "price": 1.85, "ferm": 1.5, "needs": ["lager_yeast"] },
+    { "id": "weissbier",      "name": "ヴァイツェン",           "tier": 2, "price": 1.9,  "ferm": 0.9, "needs": ["wheat_malt", "weizen_yeast"] },
+    { "id": "witbier",        "name": "ウィットビア",           "tier": 2, "price": 2.0,  "ferm": 1.0, "needs": ["wheat_malt", "spice"] },
+    { "id": "hazy_ipa",       "name": "ヘイジーIPA",            "tier": 2, "price": 2.4,  "ferm": 1.1, "needs": ["oats", "aroma_hop"] },
+    { "id": "saison",         "name": "セゾン",                 "tier": 3, "price": 2.7,  "ferm": 1.2, "needs": ["belgian_yeast"] },
+    { "id": "tripel",         "name": "ベルジャン・トリペル",   "tier": 3, "price": 3.0,  "ferm": 1.4, "needs": ["belgian_yeast", "candi_sugar"] },
+    { "id": "milk_stout",     "name": "ミルクスタウト",         "tier": 3, "price": 3.0,  "ferm": 1.1, "needs": ["roast_barley", "lactose"] },
+    { "id": "coffee_stout",   "name": "コーヒースタウト",       "tier": 3, "price": 3.2,  "ferm": 1.1, "needs": ["roast_barley", "coffee"] },
+    { "id": "double_ipa",     "name": "ダブルIPA",              "tier": 3, "price": 3.5,  "ferm": 1.3, "needs": ["double_mash", "aroma_hop"] },
+    { "id": "imperial_stout", "name": "インペリアルスタウト",   "tier": 4, "price": 4.5,  "ferm": 1.6, "needs": ["double_mash", "roast_barley"] },
+    { "id": "barleywine",     "name": "バーレイワイン",         "tier": 4, "price": 4.5,  "ferm": 1.8, "needs": ["double_mash", "caramel_malt"] },
+    { "id": "berliner",       "name": "ベルリナー・ヴァイセ",   "tier": 4, "price": 4.0,  "ferm": 1.3, "needs": ["wheat_malt", "lacto"] },
+    { "id": "lambic",         "name": "ランビック風",           "tier": 5, "price": 7.0,  "ferm": 2.0, "needs": ["wheat_malt", "aged_hop", "wild_yeast"], "section": "barrel" },
+    { "id": "ba_stout",       "name": "バレルエイジドスタウト", "tier": 5, "price": 8.0,  "ferm": 2.0, "needs": ["double_mash", "roast_barley"], "section": "barrel" },
+    { "id": "fresh_hop",      "name": "フレッシュホップエール", "tier": "season", "price": 2.5, "ferm": 1.0, "needs": ["fresh_hop"], "event": true }
+  ],
+  "style_rules": {
+    "_gate": "スタイルは 規模 >= max(1, tier) のときだけ判定に当たる（図鑑のシルエットに「規模◯から」の鍵）",
+    "find_sec_per_tier": 90,
+    "find_skill_factor": [1.5, -1.0],
+    "hint_cost_batches": 3,
+    "unnamed_price": 0.6
+  },
+
+  "sections": [
+    { "id": "ingredients", "name": "材料",               "scale": 1, "build": 0 },
+    { "id": "brewhouse",   "name": "ブリューハウス",     "scale": 1, "build": 0 },
+    { "id": "fermenter",   "name": "ファーメンター",     "scale": 1, "build": 0 },
+    { "id": "fridge",      "name": "冷蔵庫",             "scale": 1, "build": 0 },
+    { "id": "taproom",     "name": "店（タップ）",       "scale": 1, "build": 0 },
+    { "id": "kegwash",     "name": "ケグ洗浄",           "scale": 1, "build": 0 },
+    { "id": "supply",      "name": "仕入れ・水処理",     "scale": 2, "build": 5.0e4 },
+    { "id": "lab",         "name": "試験醸造ラボ",       "scale": 2, "build": 1.5e5 },
+    { "id": "shipping",    "name": "出荷（外販）",       "scale": 2, "build": 3.0e5 },
+    { "id": "canning",     "name": "缶詰め機",           "scale": 3, "build": 1.5e7 },
+    { "id": "bright",      "name": "ブライトタンク",     "scale": 3, "build": 2.5e7 },
+    { "id": "contest",     "name": "大会",               "scale": 3, "build": 1.0e7 },
+    { "id": "study",       "name": "勉強ゾーン",         "scale": 3, "build": 8.0e6 },
+    { "id": "barrel",      "name": "バレルエイジ",       "scale": 4, "build": 1.5e9 },
+    { "id": "shop2",       "name": "2号店",              "scale": 4, "build": 2.5e9 },
+    { "id": "ec",          "name": "自社EC",             "scale": 4, "build": 1.0e9 },
+    { "id": "shop3",       "name": "3号店",              "scale": 5, "build": 1.4e+12 },
+    { "id": "oem",         "name": "OEM（大量）",        "scale": 5, "build": 2.1e+12 },
+    { "id": "overseas",    "name": "海外へ",             "scale": 5, "build": 4.2e+12 }
+  ],
+
+  "selling": {
+    "shop_extra_demand": 0.8,
+    "wholesale_price": 0.5,
+    "ship_cap_L_per_sec_per_vol": 0.006,
+    "ship_cap_per_lv": 0.35,
+    "special_every_sec": 180,
+    "special_price": 1.3,
+    "special_batch_share": 0.5,
+    "group_reservation_every_sec": 300,
+    "can_price_bonus": 0.3,
+    "can_cost_share": 0.1,
+    "ec_extra_ship_cap": 0.5,
+    "oem_extra_ship_cap": 1.0,
+    "oem_price": 0.4,
+    "overseas_extra_ship_cap": 0.8,
+    "overseas_price": 1.0,
+    "bright_ferm_mult": 0.75,
+    "barrel_age_sec": 600
+  },
+
+  "automation": {
+    "_steps": "0=手作業 1=スタッフ 2=機械",
+    "staff_hire_base": 2.0e4,
+    "staff_hire_growth": 1.6,
+    "staff_from_scale": { "kegwash": 2, "default": 2 },
+    "machine": [
+      { "section": "kegwash",   "name": "半自動ケグワッシャー → 全自動洗浄ライン", "scale": 3, "cost": 5.0e6 },
+      { "section": "brewhouse", "name": "自動ブリューハウス",                     "scale": 3, "cost": 1.2e7 },
+      { "section": "fermenter", "name": "ドライホップ装置・自動おりびき・自動ガス", "scale": 3, "cost": 2.0e7 },
+      { "section": "shipping",  "name": "自動出荷（フォークリフト）",             "scale": 4, "cost": 8.0e8 },
+      { "section": "canning",   "name": "全自動缶ライン",                         "scale": 4, "cost": 1.0e9 }
+    ],
+    "machine_sections_staff_only": ["taproom"],
+    "machine_speed": 1.25,
+    "staff_speed": 0.85
+  },
+
+  "upgrades": [
+    { "id": "bh_speed",   "section": "brewhouse", "kind": "speed",   "name": "仕込みの速さ",    "base": 8000,  "g": 1.75, "max": 30, "effect": 0.1 },
+    { "id": "bh_lines",   "section": "brewhouse", "kind": "amount",  "name": "2台目・3台目のブリューハウス", "base": 1.0e7, "g": 10, "max": 2, "effect": 1, "scale": 3, "vol_scaled": true },
+    { "id": "bh_aq",      "section": "brewhouse", "kind": "autoq",   "name": "仕込みの自動品質", "base": 3.0e5, "g": 2.0,  "max": 10, "effect": 1, "scale": 2 },
+    { "id": "fm_speed",   "section": "fermenter", "kind": "speed",   "name": "発酵の速さ",      "base": 15000, "g": 1.8,  "max": 30, "effect": 0.1 },
+    { "id": "fm_tanks",   "section": "fermenter", "kind": "amount",  "name": "タンク増設",      "base": 40000, "g": 2.2,  "max": 12, "effect": 1, "start": 1, "vol_scaled": true },
+    { "id": "fm_aq",      "section": "fermenter", "kind": "autoq",   "name": "発酵の自動品質",  "base": 3.0e5, "g": 2.0,  "max": 10, "effect": 1, "scale": 2 },
+    { "id": "kw_speed",   "section": "kegwash",   "kind": "speed",   "name": "洗浄の速さ",      "base": 5000,  "g": 1.7,  "max": 30, "effect": 0.1 },
+    { "id": "kw_kegs",    "section": "kegwash",   "kind": "amount",  "name": "ケグを買い足す",  "base": 10000, "g": 1.6,  "max": 40, "effect": 0.25, "vol_scaled": true },
+    { "id": "kw_aq",      "section": "kegwash",   "kind": "autoq",   "name": "洗浄の自動品質",  "base": 2.0e5, "g": 2.0,  "max": 10, "effect": 1, "scale": 2 },
+    { "id": "fr_cap",     "section": "fridge",    "kind": "amount",  "name": "冷蔵庫の容量",    "base": 12000, "g": 1.9,  "max": 30, "effect": 0.2 },
+    { "id": "tr_seats",   "section": "taproom",   "kind": "amount",  "name": "席を増やす",      "base": 8000,  "g": 1.55, "max": 60, "effect": 2 },
+    { "id": "tr_speed",   "section": "taproom",   "kind": "speed",   "name": "注ぐ速さ",        "base": 10000, "g": 1.8,  "max": 20, "effect": 0.1 },
+    { "id": "tr_aq",      "section": "taproom",   "kind": "autoq",   "name": "接客の自動品質",  "base": 2.0e5, "g": 2.0,  "max": 10, "effect": 1, "scale": 2 },
+    { "id": "tr_price",   "section": "taproom",   "kind": "special", "name": "売値",            "base": 20000, "g": 1.8,  "max": 50, "effect": 0.06 },
+    { "id": "tr_ads",     "section": "taproom",   "kind": "special", "name": "広告・内装",      "base": 15000, "g": 1.9,  "max": 40, "effect": 0.08 },
+    { "id": "in_grade",   "section": "ingredients","kind": "special","name": "原料のグレード",  "base": 20000, "g": 2.1,  "max": 15, "effect": 1 },
+    { "id": "sh_trucks",  "section": "shipping",  "kind": "amount",  "name": "トラックの台数",  "base": 3.0e5, "g": 1.9,  "max": 30, "effect": 1, "scale": 2 },
+    { "id": "sh_reward",  "section": "shipping",  "kind": "special", "name": "特注の報酬アップ", "base": 4.0e5, "g": 1.9, "max": 30, "effect": 0.06, "scale": 2 },
+    { "id": "sh_board",   "section": "shipping",  "kind": "special", "name": "掲示板の枠",      "base": 5.0e5, "g": 2.4,  "max": 8,  "effect": 0.15, "scale": 2 }
+  ],
+
+  "medals": {
+    "per_scale_up": 2,
+    "per_5_styles": 1,
+    "per_5_specials": 1,
+    "contest_every_sec": 900,
+    "contest_win_q": 0.7,
+    "contest_gold_q": 0.85,
+    "contest_medals": [1, 2],
+    "perks": [
+      { "id": "m_brand",  "name": "受賞ブランド",   "base": 3, "g": 1.35, "max": 20, "effect": "売値 +5%/Lv" },
+      { "id": "m_hand",   "name": "熟練の手",       "base": 4, "g": 1.5,  "max": 10, "effect": "手作業のパーフェクト判定 +4%/Lv" },
+      { "id": "m_start",  "name": "早い立ち上げ",   "base": 40,"g": 2.0,  "max": 1,  "effect": "二号醸造所が 規模3 から始まる" },
+      { "id": "m_supply", "name": "仕入れのコネ",   "base": 3, "g": 1.4,  "max": 10, "effect": "材料・区画の値段 -4%/Lv" },
+      { "id": "m_staff",  "name": "人望",           "base": 4, "g": 1.5,  "max": 10, "effect": "スタッフの初期Lv +1/Lv" }
+    ]
+  },
+
+  "strains": {
+    "find_chance_per_batch_star4": 0.03,
+    "max_lv": 10,
+    "list": [
+      { "id": "swift", "name": "速醸株",     "effect": "発酵 -6%/Lv" },
+      { "id": "clean", "name": "クリーン株", "effect": "品質 +0.02/Lv" },
+      { "id": "bulk",  "name": "多産株",     "effect": "できる量 +3%/Lv" },
+      { "id": "wild",  "name": "ワイルド株", "effect": "株が見つかる率 +20%/Lv、サワー系の品質 +0.03/Lv" }
+    ]
+  },
+
+  "second_brewery": {
+    "start_scale": 2,
+    "carry_machines": ["kegwash"],
+    "target_ratio": 0.5
+  },
+
+  "targets_min": { "scale2": 20, "scale3": 60, "scale4": 180, "scale5": 480, "all": 1440 }
+}
