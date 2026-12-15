@@ -39,3 +39,7 @@
 ## パレット・パーツ
 ![パレット](palette.png)
 ![パーツ](parts.png)
+
+## お客さんとスタッフ
+![お客さんとスタッフ](people.png)
+部品は `people.py`、一覧は `people_sheet.py` → `people.png`。セリフは [docs/design/people.md](../design/people.md)。
