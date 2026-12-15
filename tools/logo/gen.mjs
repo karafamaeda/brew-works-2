@@ -11,7 +11,7 @@ const C = {
   cop: '#d9874a', copS: '#b5652f', copL: '#eaa671',
   steel: '#d3dadd', steelS: '#aab4ba', steelD: '#6f7c84', steelL: '#eef2f3',
   wood: '#c98a4b', woodS: '#a86e38', woodL: '#dca266',
-  green: '#3e8e5e', greenS: '#2f7049', hop: '#8cc152', hopS: '#6fa33a',
+  sack: '#e2c48e', sackS: '#c9a66b', green: '#3e8e5e', greenS: '#2f7049', hop: '#8cc152', hopS: '#6fa33a',
   red: '#d9533f', glass: '#bfe0ee', glassS: '#9cc9dd', stout: '#3a2318', floor: '#efe3cc', floor2: '#e6d6b8', wall: '#a8553b', wall2: '#96492f',
 };
 
@@ -137,6 +137,75 @@ function factory(x, y, s = 1) {
   ].join('');
 }
 
+
+// ── リアル寄りのホップの毬花（苞が重なる松ぼっくり形）。原点＝茎の上、下向きに約64
+function hopCone() {
+  const rows = [[16, 2], [26, 3], [32, 3], [34, 3], [31, 3], [25, 2], [15, 1]];
+  const h = 15, out = [];
+  // 下の段から描いて、上の段の苞が下の段の根元にかぶるようにする
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const [rw, n] = rows[i], y = 6 + i * 7.6;
+    const w = rw / n + 5;
+    for (let j = 0; j < n; j++) {
+      const cx = -rw / 2 + (rw / n) * (j + 0.5) + (i % 2 ? 1.5 : -1.5);
+      const d = (ox, oy) => `M${(cx - w / 2 + ox).toFixed(1)} ${(y + oy).toFixed(1)}L${(cx + w / 2 + ox).toFixed(1)} ${(y + oy).toFixed(1)}Q${(cx + w / 2 + ox).toFixed(1)} ${(y + h * 0.75 + oy).toFixed(1)} ${(cx + ox).toFixed(1)} ${(y + h + oy).toFixed(1)}Q${(cx - w / 2 + ox).toFixed(1)} ${(y + h * 0.75 + oy).toFixed(1)} ${(cx - w / 2 + ox).toFixed(1)} ${(y + oy).toFixed(1)}Z`;
+      const shade = cx > rw * 0.12;
+      out.push(`<path d="${d(0.8, 2.2)}" fill="${C.greenS}"/>`);
+      out.push(`<path d="${d(0, 0)}" fill="${shade ? C.hopS : C.hop}"/>`);
+    }
+  }
+  out.push(`<rect x="-1.6" y="-8" width="3.2" height="15" rx="1.6" fill="${C.greenS}"/>`);
+  return out.join('');
+}
+
+// ── ホップの葉（3つに分かれ、ふちがギザギザ）。原点＝つけ根、上向きに約56
+function hopLeaf() {
+  // 片側の輪郭（ギザギザ）を作って左右に使う
+  const pts = [[0, 0], [-8, -6], [-14, -4], [-20, -10], [-26, -9], [-30, -16], [-36, -18], [-33, -24], [-28, -24], [-24, -30],
+    [-18, -30], [-14, -38], [-10, -38], [-8, -46], [-4, -48], [0, -58]];
+  const L = pts.map(([x, y]) => `${x} ${y}`).join('L');
+  const R = pts.slice().reverse().map(([x, y]) => `${-x} ${y}`).join('L');
+  return [
+    `<path d="M${L}L${R}Z" fill="${C.green}"/>`,
+    `<path d="M0 0L${R}Z" fill="${C.greenS}"/>`,
+    `<path d="M0 -2L0 -52M0 -8L-24 -24M0 -8L24 -24" stroke="${C.greenS}" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+  ].join('');
+}
+
+// ── 麦の穂（大麦：粒が2列＋長いのぎ）。原点＝茎の下、上向き
+function barley() {
+  const out = [];
+  out.push(`<rect x="-1.5" y="-70" width="3" height="70" rx="1.5" fill="${C.sackS}"/>`);
+  const n = 7;
+  // のぎ（先に描いて粒の下に）
+  for (let i = 0; i < n; i++) {
+    const y = -70 - i * 9;
+    out.push(`<path d="M-5 ${y - 6}L-16 ${y - 46}M5 ${y - 10}L16 ${y - 50}" stroke="${C.sackS}" stroke-width="1.4" stroke-linecap="round"/>`);
+  }
+  for (let i = 0; i < n; i++) {
+    const y = -70 - i * 9;
+    const g = (x, rot, fill) => `<ellipse cx="${x}" cy="${y - 6}" rx="5" ry="9" transform="rotate(${rot} ${x} ${y - 6})" fill="${fill}"/>`;
+    out.push(g(-5, -18, C.sack));
+    out.push(g(5, 18, C.sackS));
+    out.push(`<ellipse cx="-6.5" cy="${y - 8}" rx="1.6" ry="4" transform="rotate(-18 -6.5 ${y - 8})" fill="${C.cream}"/>`);
+  }
+  out.push(`<ellipse cx="0" cy="${-70 - n * 9 - 4}" rx="4" ry="7" fill="${C.sack}"/>`);
+  return out.join('');
+}
+
+const at = (x, y, rot, s, body) => `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">${body}</g>`;
+// 看板の横に付ける飾り：麦の穂2本＋ホップの葉＋毬花2つ
+function sprig(x, y, k) {
+  // k: -1=左, 1=右。看板のふちから外側へ広がる
+  return [
+    at(x + k * 4, y + 56, k * 30, 1.0, barley()),
+    at(x + k * 14, y + 64, k * 58, 0.92, barley()),
+    at(x + k * 30, y + 70, k * 122, 1.2, hopLeaf()),
+    at(x + k * 34, y - 34, k * 18, 1.15, hopCone()),
+    at(x + k * 66, y + 2, k * 8, 1.0, hopCone()),
+  ].join('');
+}
+
 const SUB_JP = '自家醸造から、工場まで。';
 
 // ===== 案A「だんだん大きく」：バケツ→タンク→工場、文字も小→大 =====
@@ -180,20 +249,17 @@ const SUB_JP = '自家醸造から、工場まで。';
   files['logo-b-mug'] = { W, H, body };
 }
 
-// ===== 案C「看板」：木の看板＋銅のケトル屋根 =====
+// ===== 案C「看板」：木の看板＋ホップと麦の穂 =====
 {
-  const W = 640, H = 300;
+  const W = 840, H = 300;
   const t1 = text(lil, 'HOMEBREW to', 46, 0.03), t2 = text(lil, 'FACTORY', 76, 0.04);
   const jp = text(mpB, SUB_JP, 20, 0.12);
-  const bx = 60, bw = 520, by = 92, bh = 196;
+  const bw = 520, bx = (W - bw) / 2, by = 60, bh = 196;
   const body = [
-    `<rect x="120" y="40" width="8" height="56" rx="4" fill="${C.steelD}"/>`,
-    `<rect x="512" y="40" width="8" height="56" rx="4" fill="${C.steelD}"/>`,
-    `<path d="M220 96a100 72 0 0 1 200 0z" fill="${C.cop}"/>`,
-    `<path d="M352 37a100 72 0 0 1 68 59h-68z" fill="${C.copS}"/>`,
-    `<rect x="312" y="14" width="16" height="16" rx="3" fill="${C.cop}"/>`,
-    `<rect x="322" y="14" width="6" height="16" fill="${C.copS}"/>`,
-    `<circle cx="275" cy="62" r="7" fill="${C.copL}"/>`,
+    `<rect x="${bx + 60}" y="0" width="8" height="${by + 4}" rx="4" fill="${C.steelD}"/>`,
+    `<rect x="${bx + bw - 68}" y="0" width="8" height="${by + 4}" rx="4" fill="${C.steelD}"/>`,
+    sprig(bx + 6, by + 90, -1),
+    sprig(bx + bw - 6, by + 90, 1),
     `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="16" fill="${C.wood}"/>`,
     `<rect x="${bx + bw * 0.68}" y="${by}" width="${bw * 0.32}" height="${bh}" rx="16" fill="${C.woodS}"/>`,
     `<rect x="${bx + bw * 0.68}" y="${by}" width="20" height="${bh}" fill="${C.woodS}"/>`,
@@ -201,8 +267,6 @@ const SUB_JP = '自家醸造から、工場まで。';
     shadowed(t1, (W - t1.w) / 2, by + 66, C.yel, C.yelS, 0, 3),
     shadowed(t2, (W - t2.w) / 2, by + 136, C.cream, C.steelS, 0, 4),
     P(jp.d((W - jp.w) / 2, by + 174), C.cop),
-    hop(bx - 14, by + 70, 1.4),
-    hop(bx + bw - 20, by + 70, 1.4),
   ].join('');
   files['logo-c-sign'] = { W, H, body };
 }
@@ -229,6 +293,6 @@ for (const [k, v] of Object.entries(files)) {
 const page = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#efe3cc;font-family:sans-serif}
 .row{display:flex;gap:16px;padding:16px;align-items:center}.d{background:#3a2e27}
 img{display:block}</style>
-${['logo-a-grow', 'logo-b-mug', 'logo-c-sign'].map(k => `<div class="row d"><img src="${k}.svg" width="500"></div>`).join('')}
+${['logo-c-sign', 'logo-a-grow', 'logo-b-mug'].map(k => `<div class="row d"><img src="${k}.svg" width="500"></div>`).join('')}
 <div class="row"><img src="icon.svg" width="160"><img src="icon.svg" width="64"><img src="icon.svg" width="32"></div>`;
 fs.writeFileSync(`${out}/preview.html`, page);
