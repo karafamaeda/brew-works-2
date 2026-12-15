@@ -1,0 +1,2 @@
+html, body { margin: 0; height: 100%; background: #3b2a20; overflow: hidden; touch-action: none; }
+#game { display: block; margin: 0 auto; height: 100%; aspect-ratio: 390 / 800; max-width: 100%; }

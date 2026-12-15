@@ -1,0 +1,16 @@
+{
+  "name": "Brew Works",
+  "short_name": "Brew Works",
+  "description": "醸造所を育てるインクリメントゲーム / Grow a brewery from homebrew to mega factory",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4efe6",
+  "theme_color": "#2e9e4f",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
