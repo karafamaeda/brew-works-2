@@ -15,10 +15,26 @@ def a(s): o.append(s)
 def nid():
     _id[0] += 1; return f'k{_id[0]}'
 
-def el(cx, cy, rx, ry, f): a(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="{f}"/>')
-def rect(x, y, w, h, f, r=0): a(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r}" fill="{f}"/>')
-def path(d, f): a(f'<path d="{d}" fill="{f}"/>')
-def floor_shadow(cx, y, rx): el(cx, y, rx, rx*K*.9, C['shadow'])
+LINE = {'on': True, 'w': 1.5, 'col': C['ink'], 'outer': 2.2}
+def _st(f):
+    if not LINE['on'] or f.startswith('rgba') or f == 'none': return ''
+    return f' stroke="{LINE["col"]}" stroke-width="{LINE["w"]}" stroke-linejoin="round"'
+def el(cx, cy, rx, ry, f, ln=True): a(f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx:.1f}" ry="{ry:.1f}" fill="{f}"{_st(f) if ln else ""}/>')
+def rect(x, y, w, h, f, r=0, ln=True): a(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r}" fill="{f}"{_st(f) if ln else ""}/>')
+def path(d, f, ln=True): a(f'<path d="{d}" fill="{f}"{_st(f) if ln else ""}/>')
+def floor_shadow(cx, y, rx): a(f'<ellipse data-s="1" cx="{cx:.1f}" cy="{y:.1f}" rx="{rx:.1f}" ry="{rx*K*.9:.1f}" fill="{C["shadow"]}"/>')
+
+def outline_defs():
+    r = LINE['outer']
+    a(f'<defs><filter id="ol" x="-30%" y="-30%" width="160%" height="160%"><feMorphology in="SourceAlpha" operator="dilate" radius="{r}" result="d"/>'
+      f'<feFlood flood-color="{LINE["col"]}"/><feComposite in2="d" operator="in" result="o"/>'
+      f'<feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>')
+def outlined(fn):
+    """部品のまわりに太いふち。床の影はふちの外に出す"""
+    if not LINE['on']: fn(); return
+    i = len(o); fn(); body = o[i:]; del o[i:]
+    sh = [x for x in body if 'data-s="1"' in x]; rest = [x for x in body if 'data-s="1"' not in x]
+    o.extend(sh); o.append('<g filter="url(#ol)">'); o.extend(rest); o.append('</g>')
 
 def shade(clip_d, x0, x1=9999, y0=-9999, y1=9999):
     """clip_d の形の中だけ、x0 より右に影を1枚重ねる"""
@@ -49,6 +65,10 @@ def leg(x, y0, y1, w=5, col=None):
 
 # ================= ケグ =================
 def keg(cx, base, band, s=1.0):
+    on = LINE['on']; LINE['on'] = on and s >= .8   # 小さいときは中の線を省く
+    try: _keg(cx, base, band, s)
+    finally: LINE['on'] = on
+def _keg(cx, base, band, s):
     rx, h = 14*s, 34*s; top = base-h-rx*K
     floor_shadow(cx, base, rx+3*s)
     cylinder(cx, top, rx, h, C['steel'], C['steelL'],
@@ -78,32 +98,39 @@ def mash_tun(cx, base):
     rect(cx-4, by(cx)-2, 8, 8, C['steelD'], 2); rect(cx-9, by(cx)+3, 18, 4, C['red'], 2)
     # 温度計
     el(cx-rx*.45, top+h*.45, 7, 7, C['cream']); rect(cx-rx*.45-1, top+h*.45-5, 2, 6, C['ink'])
-    for dx, dy, r in ((-26, -6, 6), (-32, -18, 8)): el(cx+dx, top+dy, r, r*.85, 'rgba(255,255,255,.85)')
+    for dx, dy, r in ((-26, -6, 6), (-32, -18, 8)): el(cx+dx, top+dy, r, r*.85, '#ffffff')
 
-# ================= ケトル（銅） =================
+# ================= ケトル（ステンレス・今どき） =================
 def kettle(cx, base):
-    rx, h = 46, 58; plinth = 16
-    top = base-plinth-h-rx*K
-    floor_shadow(cx, base, rx+10)
-    # 台（低い円柱）：本体の底が丸く乗る
-    cylinder(cx, base-plinth-(rx+6)*K, rx+6, plinth, C['steelD'], C['steelS'])
-    body = cyl_d(cx, top, rx, h); path(body, C['cop'])
-    path(band_d(cx, top+h-12, rx, 5), C['copS'])
-    # 窓・温度計
-    rect(cx-rx*.55-7, top+14, 14, 30, C['ink'], 7); rect(cx-rx*.55-4, top+26, 8, 16, C['beer'], 4)
-    el(cx+rx*.5, top+22, 7, 7, C['cream']); rect(cx+rx*.5-1, top+17, 2, 6, C['ink'])
+    rx, h, legh = 44, 62, 22
+    bot = base-legh; top = bot-h-rx*K
+    floor_shadow(cx, base, rx+8)
+    by = lambda x: top+h+rx*K*(1-((x-cx)/rx)**2)**.5
+    for lx in (cx-rx+6, cx+rx-6): leg(lx, by(lx)-8, base-2, 6)
+    leg(cx+rx*.3, by(cx+rx*.3)-4, base-7, 5, C['steelS'])
+    body = cyl_d(cx, top, rx, h); path(body, C['steel'])
+    path(band_d(cx, top+h-16, rx, 5), C['steelS'], False)
+    # 正面のマンホール（丸い窓つきの扉）
+    el(cx-6, top+28, 17, 15, C['steelL']); el(cx-6, top+28, 11, 9.5, C['ink']); el(cx-6, top+31, 9, 6, C['beer'], False)
+    rect(cx+10, top+24, 7, 9, C['steelD'], 2)
+    el(cx+rx*.62, top+18, 6, 6, C['cream']); rect(cx+rx*.62-1, top+13, 2, 5, C['ink'], 0, False)
     shade(body, cx+rx*.33)
-    # ドーム：前は上面の楕円の下半分、後ろは半楕円で盛り上がる
-    dh = 40; ry = rx*K
-    dome = (f'M{cx-rx},{top} A{rx},{ry:.1f} 0 0 0 {cx+rx},{top} A{rx},{dh} 0 0 0 {cx-rx},{top} Z')
-    path(dome, C['copL']); shade(dome, cx+rx*.33)
-    el(cx-14, top-dh*.55, 12, 6, 'rgba(255,255,255,.25)')
-    # 煙突（小さな円柱）とつなぎ目のリング
-    ctop = top-dh-54
-    el(cx, top-dh+4, 12, 12*K, C['copS'])
-    cylinder(cx, ctop, 7, 58, C['cop'], C['copL'])
-    cylinder(cx, ctop-6, 10, 6, C['copS'], C['copL'])
-    for dx, dy, r in ((0, -12, 7), (6, -24, 9), (-2, -38, 11)): el(cx+dx, ctop+dy, r, r*.85, 'rgba(255,255,255,.85)')
+    # 皿形のふた（浅いドーム）
+    dh = 18; ry = rx*K
+    dome = f'M{cx-rx},{top} A{rx},{ry:.1f} 0 0 0 {cx+rx},{top} A{rx},{dh} 0 0 0 {cx-rx},{top} Z'
+    path(dome, C['steelL']); shade(dome, cx+rx*.33)
+    # 排気筒（細いステンレス）
+    ctop = top-dh-40
+    cylinder(cx+8, ctop, 6, 36, C['steel'], C['steelL'])
+    cylinder(cx+8, ctop-5, 8.5, 5, C['steelS'], C['steelL'])
+    for dx, dy, r in ((8, -12, 7), (14, -24, 9), (6, -38, 11)): el(cx+dx, ctop+dy, r, r*.85, '#ffffff')
+
+def panel(cx, base):
+    """ブリューハウスの操作盤（タッチパネル）"""
+    floor_shadow(cx, base, 16); leg(cx, base-34, base-2, 7)
+    rect(cx-16, base-72, 32, 40, C['steelS'], 5); rect(cx-12, base-68, 24, 18, C['ink'], 3)
+    rect(cx-9, base-65, 10, 4, C['hop'], 1, False); rect(cx-9, base-59, 16, 3, C['yel'], 1, False)
+    el(cx-6, base-42, 3.5, 3.5, C['green']); el(cx+6, base-42, 3.5, 3.5, C['red'])
 
 # ================= 発酵タンク =================
 def fermenter(cx, base, beer, label, lvl=.7):
@@ -207,6 +234,10 @@ def hair_front(kind, cx, hy, r, col):
 HAIRCOL = {'short': C['hair'], 'bob': '#2f2420', 'long': '#c9773d', 'bun': C['stout'], 'curly': '#6b4a33'}
 
 def person(cx, base, shirt, hair='short', apron=None, pants=None, s=1):
+    on = LINE['on']; LINE['on'] = False   # 人は中の線なし（外のふちだけ）。小さいので顔がつぶれない
+    try: _person(cx, base, shirt, hair, apron, pants, s)
+    finally: LINE['on'] = on
+def _person(cx, base, shirt, hair, apron, pants, s):
     a(f'<g transform="translate({cx},{base}) scale({s}) translate({-cx},{-base})">')
     floor_shadow(cx, base, 15)
     pants = pants or C['ink']

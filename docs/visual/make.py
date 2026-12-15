@@ -10,11 +10,11 @@ W, H = 390, 844
 FONT = 'font-family="Hiragino Sans,Noto Sans CJK JP,IPAGothic,WenQuanYi Zen Hei,sans-serif"'
 
 def begin(w=W, h=H):
-    P.o.clear(); a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" {FONT}>')
+    P.o.clear(); a(f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" {FONT}>'); Q.outline_defs()
 def end(name):
     a('</svg>'); open(name, 'w').write(''.join(P.o))
 def S(cx, base, sc, f):
-    a(f'<g transform="translate({cx},{base}) scale({sc}) translate({-cx},{-base})">'); f(); a('</g>')
+    a(f'<g transform="translate({cx},{base}) scale({sc}) translate({-cx},{-base})">'); Q.outlined(f); a('</g>')
 def text(x, y, s, size=11, col=None, w=800, anchor='start', op=1):
     a(f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{w}" text-anchor="{anchor}" fill="{col or C["ink"]}" opacity="{op}">{s}</text>')
 
@@ -101,33 +101,78 @@ ICON = {  # 線アイコン（24x24）
 def icon(name, x, y, col='#fff', sc=1, sw=2.2):
     a(f'<g transform="translate({x},{y}) scale({sc})"><path d="{ICON[name]}" fill="none" stroke="{col}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round"/></g>')
 
+INK = C['ink']
+def otext(x, y, s, size=12, col='#fff', anchor='start', sw=3.2):
+    """ふち付き文字（参考ゲームのように白文字＋濃いふち）"""
+    a(f'<text x="{x}" y="{y}" font-size="{size}" font-weight="900" text-anchor="{anchor}" fill="{col}" stroke="{INK}" stroke-width="{sw}" paint-order="stroke" stroke-linejoin="round">{s}</text>')
+def box(x, y, w, h, fill, r=12, bw=2.5, lip=True):
+    """太いふちのボタン・札。下に一段濃い「厚み」を付けて押せそうに見せる"""
+    if lip: a(f'<rect x="{x}" y="{y+3}" width="{w}" height="{h}" rx="{r}" fill="{INK}"/>')
+    a(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{fill}" stroke="{INK}" stroke-width="{bw}"/>')
+def dot(x, y):
+    a(f'<circle cx="{x}" cy="{y}" r="6" fill="{C["red"]}" stroke="{INK}" stroke-width="2"/>')
+def coin(cx, cy, r=9):
+    a(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{C["yel"]}" stroke="{INK}" stroke-width="2"/>')
+    a(f'<circle cx="{cx}" cy="{cy}" r="{r*.55}" fill="none" stroke="{C["yelS"]}" stroke-width="{r*.22}"/>')
+    el(cx-r*.35, cy-r*.4, r*.22, r*.22, '#fff6d0')
+
 def hud():
-    rect(0, 0, W, 56, C['ink'])
-    el(26, 28, 12, 12, C['yelS']); el(25, 27, 11, 11, C['yel']); el(21, 23, 3.5, 3.5, '#fbe29a')
-    text(46, 36, '12,480', 21, '#fff', 900); text(130, 35, '+320 /分', 11, '#8fdc9a', 800)
-    rect(236, 16, 66, 24, '#4a3c33', 12); icon('medal', 242, 18, C['yel'], .8, 2.6); text(266, 33, '3', 12, '#fff', 900)
-    rect(308, 16, 70, 24, '#4a3c33', 12); icon('yeast', 314, 18, C['hop'], .8, 2.6); text(338, 33, '5/24', 12, '#fff', 900)
+    rect(0, 0, W, 56, '#3f281d')
+    box(8, 10, 200, 36, '#4a3c33', 18, lip=False); coin(28, 28, 12)
+    otext(46, 35, '12,480', 20); otext(196, 34, '+320/分', 11, '#9be38f', 'end')
+    box(216, 12, 76, 32, C['cream'], 16, lip=False); icon('medal', 222, 16, INK, .95, 2.6); otext(250, 34, '3', 15)
+    box(298, 12, 84, 32, C['cream'], 16, lip=False); icon('yeast', 304, 16, INK, .95, 2.6); otext(332, 34, '5/24', 14)
+
+def quest_bar():
+    """いまの目標（参考の『レモンを収穫する』の帯にあたる）"""
+    box(40, 734, 310, 36, C['hop'], 18)
+    a(f'<circle cx="62" cy="749" r="13" fill="{C["cream"]}" stroke="{INK}" stroke-width="2"/>')
+    icon('up', 53, 740, INK, .75, 3)
+    otext(338, 746, 'ペールエールを仕込む', 13, '#fff', 'end'); otext(338, 762, '(2/4)', 11, C['yel'], 'end')
+    dot(346, 732)
 
 def bottom_bar():
-    rect(0, 776, W, 68, C['ink'])
+    rect(0, 776, W, 68, '#3f281d')
+    cols = [C['yel'], '#56c2c9', '#56c2c9', '#56c2c9']
     for i, (ic, lab) in enumerate((('staff', 'スタッフ'), ('up', '強化'), ('book', '図鑑'), ('gear', '設定'))):
-        x = 10+i*95; on = i == 1
-        rect(x, 784, 85, 52, C['yel'] if on else '#4a3c33', 14)
-        icon(ic, x+31, 788, C['ink'] if on else '#fff', .95)
-        text(x+42.5, 829, lab, 10, C['ink'] if on else '#fff', 800, 'middle')
+        x = 14+i*93
+        box(x, 780, 80, 54, cols[i], 16)
+        a(f'<g transform="translate({x+28},{785}) scale(1)"><path d="{ICON[ic]}" fill="none" stroke="{INK}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="{ICON[ic]}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>')
+        otext(x+40, 827, lab, 11, '#fff', 'middle', 3)
+        if i in (1, 2): dot(x+76, 782)
 
-def plate(x, y, s, dark=False):
-    w = 12*len(s)+18; x = W-30-w   # 右上に寄せる（左は部品の名札とぶつかるので）
-    rect(x, y, w, 20, 'rgba(58,46,39,.78)' if not dark else 'rgba(251,244,230,.9)', 10)
-    text(x+w/2, y+14, s, 10.5, C['cream'] if not dark else C['ink'], 800, 'middle')
+def plate(x, y, s, dark=False, left=False):
+    w = 12*len(s)+20; x = 30 if left else W-30-w
+    box(x, y, w, 22, C['cream'], 11, 2, lip=False)
+    a(f'<text x="{x+w/2}" y="{y+15.5}" font-size="11" font-weight="900" text-anchor="middle" fill="{INK}">{s}</text>')
 
 def side_tab(side, y, s, locked=False):
-    """左右の列へのヒント（横スクロール）"""
-    x = 0 if side == 'L' else W-22
-    rect(x-12 if side == 'L' else x, y, 34, 26+13*len(s), 'rgba(58,46,39,.82)', 12)
-    ar = '‹' if side == 'L' else '›'
-    text(x+11, y+16, ar, 16, C['yel'], 900, 'middle')
-    for i, ch in enumerate(s): text(x+11, y+32+i*13, ch, 10, C['cream'] if not locked else '#b9a998', 800, 'middle')
+    x = -14 if side == 'L' else W-24
+    box(x, y, 38, 30+13*len(s), C['cream'] if not locked else '#cfc3b2', 12, lip=False)
+    cx = x+(24 if side == 'L' else 13)
+    otext(cx, y+19, '‹' if side == 'L' else '›', 18, C['yel'], 'middle')
+    for i, ch in enumerate(s): a(f'<text x="{cx}" y="{y+36+i*13}" font-size="10" font-weight="900" text-anchor="middle" fill="{INK}">{ch}</text>')
+    if locked: icon('gear', cx-6, y+38+13*len(s), INK, .5) if False else None
+
+def badge(cx, y, s, col=None):
+    """建物の上の数字バッジ（在庫・進み具合）"""
+    w = 9*len(s)+18
+    box(cx-w/2, y, w, 20, col or C['cream'], 10, 2, lip=False)
+    a(f'<text x="{cx}" y="{y+14.5}" font-size="11" font-weight="900" text-anchor="middle" fill="{INK}">{s}</text>')
+
+def toast(x, y, w, s):
+    box(x, y, w, 32, 'rgba(58,46,39,.92)', 10, 0, lip=False)
+    a(f'<circle cx="{x+20}" cy="{y+16}" r="11" fill="{C["hop"]}" stroke="{INK}" stroke-width="2"/>')
+    otext(x+38, y+22, s, 13, '#fff'); otext(x+w-12, y+22, '完了！', 13, C['yel'], 'end')
+
+def sparkle(x, y, r, col='#fff'):
+    a(f'<path d="M{x},{y-r} Q{x+r*.18},{y-r*.18} {x+r},{y} Q{x+r*.18},{y+r*.18} {x},{y+r} Q{x-r*.18},{y+r*.18} {x-r},{y} Q{x-r*.18},{y-r*.18} {x},{y-r} Z" fill="{col}" stroke="{INK}" stroke-width="1.5"/>')
+
+def coin_trail(x0, y0, x1, y1, n=6):
+    """お客さんのコインが上のコイン表示へ飛んでいく途中（弧を描く）"""
+    for k in range(n):
+        t = (k+1)/(n+1); x = x0+(x1-x0)*t; y = y0+(y1-y0)*t+30*4*t*(1-t)
+        coin(x, y, 5+4*t)
 
 def need_tag(cx, y, s):
     w = 11*len(s)+20
@@ -142,34 +187,49 @@ def row_contents(night_shop):
     y0, y1 = ROWS['shop']
     # 店：カウンターの奥にお客さん
     for sx, col, hr in ((60, '#8e5ad6', 'bob'), (150, '#3e9e9a', 'bun'), (240, C['yel'], 'long'), (326, C['red'], 'curly')):
-        person2(sx, y1-26, col, hr, s=.85)
-    counter2(195, y1+2, 330)
-    for gx, gc in ((82, C['beer']), (172, C['stout']), (262, C['red']), (348, C['beer'])): Q.pint(gx, y1-50, gc, .9)
-    coin_pop(70, y0+40, 24); coin_pop(250, y0+26, 60)
+        S(sx, y1-26, .85, lambda sx=sx, col=col, hr=hr: person2(sx, y1-26, col, hr))
+    Q.outlined(lambda: counter2(195, y1+2, 330))
+    for gx, gc in ((82, C['beer']), (172, C['stout']), (262, C['red']), (348, C['beer'])): S(gx, y1-50, .9, lambda gx=gx, gc=gc: Q.pint(gx, y1-50, gc))
     # タップ
     ty0, ty1 = ROWS['tap']
-    tapwall(40, ty0+20, 310, [C['beer'], C['stout'], C['red'], C['green'], None and 0 or C['steelS'], C['steelS']])
+    Q.outlined(lambda: tapwall(40, ty0+20, 310, [C['beer'], C['stout'], C['red'], C['green'], None and 0 or C['steelS'], C['steelS']]))
     # 冷蔵庫
     fy0, fy1 = ROWS['fridge']
-    walkin(30, fy0+12, 250, fy1-fy0-20)
+    Q.outlined(lambda: walkin(30, fy0+12, 250, fy1-fy0-20))
     keg(310, fy1-10, C['steelD'], .9); keg(336, fy1-14, C['steelD'], .9); keg(358, fy1-8, C['steelD'], .9)
     # ファーメンター
     my0, my1 = ROWS['ferm']
     S(80, my1-6, .6, lambda: Q.fermenter(80, my1-6, C['beer'], 'ペール', .8))
     S(160, my1-6, .6, lambda: Q.fermenter(160, my1-6, C['stout'], 'スタウト', .45))
-    bubble(190, my0+30, 'ドライホップ！')
+    bubble(190, my0+30, 'ドライホップ！') if False else None
     empty_slot(265, my1-10, 52, 84); empty_slot(335, my1-10, 52, 84)
     # ブリューハウス
     by0, by1 = ROWS['brew']
-    S(50, by1-8, .62, lambda: mill2(50, by1-8)); S(130, by1-8, .62, lambda: mash2(130, by1-8))
-    S(220, by1-8, .62, lambda: kettle2(220, by1-8)); S(320, by1-8, .62, lambda: chiller2(320, by1-8))
+    S(52, by1-8, .62, lambda: mill2(52, by1-8)); S(140, by1-8, .66, lambda: mash2(140, by1-8))
+    S(212, by1-8, .66, lambda: Q.panel(212, by1-8)); S(285, by1-8, .66, lambda: kettle2(285, by1-8))
+    # 冷却：ケトルからファーメンターへの配管の途中に小さく
+    pd = f'M{312},{by1-52} H{356} V{by0-6}'
+    a(f'<path d="{pd}" stroke="{C["ink"]}" stroke-width="7" fill="none" stroke-linejoin="round"/>')
+    a(f'<path d="{pd}" stroke="{C["steelS"]}" stroke-width="3.5" fill="none" stroke-linejoin="round"/>')
+    S(356, by0+58, .34, lambda: chiller2(356, by0+58))
+    a(f'<g transform="translate(356,{by0+70})"><rect x="-17" y="-8" width="34" height="16" rx="8" fill="{C["blue"]}"/><text x="0" y="4" font-size="9" font-weight="900" text-anchor="middle" fill="#fff">冷却</text></g>')
     # 材料
     ay0, ay1 = ROWS['mat']
-    sackpile(56, ay1-14, C['yel']); sackpile(126, ay1-14, C['stout'])
-    for k in range(3): S(196+k*16, ay1-12, 1, lambda k=k: hopc(196+k*16, ay1-12))
-    for k, jc in enumerate((C['blue'], '#8e5ad6')): jar(270+k*22, ay1-12, jc)
+    mb = ay0+40
+    Q.outlined(lambda: (sackpile(56, mb, C['yel']), sackpile(126, mb, C['stout'])))
+    for k in range(3): S(196+k*16, mb+2, 1, lambda k=k: hopc(196+k*16, mb+2))
+    Q.outlined(lambda: [jar(270+k*22, mb+2, jc) for k, jc in enumerate((C['blue'], '#8e5ad6'))])
     # スタッフ
-    person2(176, by1-4, C['blue'], 'short', apron=C['green'], s=.75)
+    S(345, by1-4, .75, lambda: person2(345, by1-4, C['blue'], 'short', apron=C['green']))
+
+def effects():
+    y0, y1 = ROWS['shop']
+    coin_trail(236, y0+70, 30, 46, 5)
+    otext(250, y0+64, '+60', 16, C['yel'], 'middle', 3.5); otext(78, y0+82, '+24', 13, C['yel'], 'middle', 3)
+    for x, y, r in ((236, y0+72, 6), (268, y0+60, 4), (92, y0+70, 4)): sparkle(x, y, r)
+    badge(160, ROWS['fridge'][0]+6, '9/12')
+    toast(190, ROWS['ferm'][0]+92, 180, 'ドライホップ')
+    sparkle(140, ROWS['brew'][1]-100, 6, C['yel'])
 
 # ================= 案A：明るい工場（1と同じ一続きの床） =================
 def screen_a():
@@ -186,9 +246,9 @@ def screen_a():
         yy = ROWS[r][0]; rect(0, yy-4, W, 7, C['steelS'], 2); rect(0, yy-4, W, 3, C['steel'], 2)
     row_contents(False)
     for r, lab in (('fridge', '冷蔵庫'), ('ferm', 'ファーメンター'), ('brew', 'ブリューハウス'), ('mat', '材料')):
-        plate(8, ROWS[r][0]+6, lab)
+        plate(8, ROWS[r][0]+6, lab, left=(r == 'brew'))
     side_tab('L', 430, 'ケグ洗浄'); side_tab('R', 300, '缶詰め', True)
-    hud(); bottom_bar(); end('screen-a.svg')
+    hud(); effects(); quest_bar(); bottom_bar(); end('screen-a.svg')
 
 # ================= 案B：建物の断面（階ごとに部屋の色を変える。上ほど派手） =================
 def room(r, base, accent=None):
@@ -230,9 +290,9 @@ def screen_b():
     for yy in (ROWS['tap'][0], ROWS['fridge'][0], ROWS['ferm'][0], ROWS['brew'][0], ROWS['mat'][0]): slab(yy)
     row_contents(True)
     for r, lab in (('fridge', '冷蔵庫'), ('ferm', 'ファーメンター'), ('brew', 'ブリューハウス'), ('mat', '材料')):
-        plate(8, ROWS[r][0]+8, lab)
+        plate(8, ROWS[r][0]+8, lab, left=(r == 'brew'))
     side_tab('L', 430, 'ケグ洗浄'); side_tab('R', 300, '缶詰め', True)
-    hud(); bottom_bar(); end('screen-b.svg')
+    hud(); effects(); quest_bar(); bottom_bar(); end('screen-b.svg')
 
 # ================= パレット =================
 def palette():
