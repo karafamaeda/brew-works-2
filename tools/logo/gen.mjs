@@ -12,7 +12,7 @@ const C = {
   steel: '#d3dadd', steelS: '#aab4ba', steelD: '#6f7c84', steelL: '#eef2f3',
   wood: '#c98a4b', woodS: '#a86e38', woodL: '#dca266',
   green: '#3e8e5e', greenS: '#2f7049', hop: '#8cc152', hopS: '#6fa33a',
-  red: '#d9533f', glass: '#bfe0ee', glassS: '#9cc9dd', stout: '#3a2318', floor: '#efe3cc', floor2: '#e6d6b8', wall: '#a8553b',
+  red: '#d9533f', glass: '#bfe0ee', glassS: '#9cc9dd', stout: '#3a2318', floor: '#efe3cc', floor2: '#e6d6b8', wall: '#a8553b', wall2: '#96492f',
 };
 
 // 文字列をパスに。字間 track（em比）。中央ぞろえ用に幅を返す
@@ -100,93 +100,135 @@ const svg = (w, h, body, bg) =>
 
 const files = {};
 
-// ===== 案A「タンク」：タンク＋横組みの文字 =====
-{
-  const W = 680, H = 220;
-  const t1 = text(lil, 'BREW', 80, 0.02), t2 = text(lil, 'WORKS', 80, 0.02);
-  const jp = text(mpB, 'ブリューワークス', 26, 0.12);
-  const tx = 140;
-  const body = [
-    `<ellipse cx="69" cy="196" rx="56" ry="8" fill="rgba(120,80,40,.16)"/>`,
-    tank(30, 40, 1.3),
-    shadowed(t1, tx, 108, C.yel, C.yelS, 3, 5),
-    shadowed(t2, tx + t1.w + 22, 108, C.cream, C.steelS, 3, 5),
-    P(jp.d(tx + 4, 160), C.cream),
-    `<rect x="${tx + 4}" y="176" width="${t1.w + 22 + t2.w - 4}" height="5" rx="2.5" fill="${C.cop}"/>`,
+// ── 自家醸造のバケツ（白いバケツ＋ふた＋エアロック）幅40・高さ52
+function bucket(x, y, s = 1) {
+  const S = v => +(v * s).toFixed(2), X = v => +(x + v * s).toFixed(2), Y = v => +(y + v * s).toFixed(2);
+  return [
+    // エアロック
+    `<rect x="${X(17)}" y="${Y(0)}" width="${S(6)}" height="${S(12)}" rx="${S(2)}" fill="${C.glass}"/>`,
+    `<rect x="${X(18.5)}" y="${Y(5)}" width="${S(3)}" height="${S(4)}" rx="${S(1)}" fill="${C.yel}"/>`,
+    // 胴（上が広い）
+    `<path d="M${X(0)} ${Y(14)}L${X(40)} ${Y(14)}L${X(36)} ${Y(52)}L${X(4)} ${Y(52)}Z" fill="${C.cream}"/>`,
+    `<path d="M${X(27)} ${Y(14)}L${X(40)} ${Y(14)}L${X(36)} ${Y(52)}L${X(25)} ${Y(52)}Z" fill="${C.floor2}"/>`,
+    // 目盛り
+    `<rect x="${X(7)}" y="${Y(26)}" width="${S(6)}" height="${S(1.6)}" fill="${C.steelS}"/>`,
+    `<rect x="${X(7)}" y="${Y(33)}" width="${S(6)}" height="${S(1.6)}" fill="${C.steelS}"/>`,
+    `<rect x="${X(7)}" y="${Y(40)}" width="${S(6)}" height="${S(1.6)}" fill="${C.steelS}"/>`,
+    // 取っ手の金具とふた
+    `<rect x="${X(-2)}" y="${Y(10)}" width="${S(44)}" height="${S(6)}" rx="${S(2)}" fill="${C.steelL}"/>`,
+    `<rect x="${X(28)}" y="${Y(10)}" width="${S(14)}" height="${S(6)}" rx="${S(2)}" fill="${C.steelS}"/>`,
+    `<rect x="${X(12)}" y="${Y(44)}" width="${S(10)}" height="${S(5)}" rx="${S(1.5)}" fill="${C.red}"/>`,
   ].join('');
-  files['logo-a-tank'] = { W, H, body };
 }
 
-// ===== 案B「ジョッキ」：WORKS の O がジョッキ =====
+// ── 工場（のこぎり屋根＋煙突）幅90・高さ70
+function factory(x, y, s = 1) {
+  const S = v => +(v * s).toFixed(2), X = v => +(x + v * s).toFixed(2), Y = v => +(y + v * s).toFixed(2);
+  return [
+    `<rect x="${X(64)}" y="${Y(0)}" width="${S(12)}" height="${S(40)}" fill="${C.wall}"/>`,
+    `<rect x="${X(72)}" y="${Y(0)}" width="${S(4)}" height="${S(40)}" fill="${C.wall2}"/>`,
+    `<rect x="${X(62)}" y="${Y(0)}" width="${S(16)}" height="${S(5)}" rx="${S(1.5)}" fill="${C.steelD}"/>`,
+    `<path d="M${X(0)} ${Y(30)}L${X(22)} ${Y(16)}L${X(22)} ${Y(30)}L${X(44)} ${Y(16)}L${X(44)} ${Y(30)}L${X(66)} ${Y(16)}L${X(66)} ${Y(30)}L${X(90)} ${Y(30)}L${X(90)} ${Y(70)}L${X(0)} ${Y(70)}Z" fill="${C.wall}"/>`,
+    `<rect x="${X(62)}" y="${Y(30)}" width="${S(28)}" height="${S(40)}" fill="${C.wall2}"/>`,
+    `<rect x="${X(8)}" y="${Y(40)}" width="${S(14)}" height="${S(12)}" rx="${S(2)}" fill="${C.yel}"/>`,
+    `<rect x="${X(30)}" y="${Y(40)}" width="${S(14)}" height="${S(12)}" rx="${S(2)}" fill="${C.yel}"/>`,
+    `<rect x="${X(66)}" y="${Y(40)}" width="${S(14)}" height="${S(12)}" rx="${S(2)}" fill="${C.yelS}"/>`,
+    `<rect x="${X(34)}" y="${Y(56)}" width="${S(20)}" height="${S(14)}" fill="${C.ink}"/>`,
+  ].join('');
+}
+
+const SUB_JP = '自家醸造から、工場まで。';
+
+// ===== 案A「だんだん大きく」：バケツ→タンク→工場、文字も小→大 =====
 {
-  const W = 640, H = 220, size = 96;
-  const b = text(lil, 'BREW', size, 0.02), w = text(lil, 'W', size), rks = text(lil, 'RKS', size, 0.02);
-  const mugW = 48, gap = 20;
-  const total = b.w + gap + w.w + 6 + mugW + 8 + rks.w;
-  const x0 = (W - total) / 2, base = 128;
-  const xw = x0 + b.w + gap, xm = xw + w.w + 6, xr = xm + mugW + 8;
-  const jp = text(mpB, 'ブリューワークス', 24, 0.14);
+  const W = 780, H = 260;
+  const t1 = text(lil, 'HOMEBREW', 54, 0.03), t2 = text(lil, 'to', 40), t3 = text(lil, 'FACTORY', 96, 0.02);
+  const jp = text(mpB, SUB_JP, 24, 0.1);
+  const tx = 300;
   const body = [
-    shadowed(b, x0, base, C.yel, C.yelS, 3, 5),
-    shadowed(w, xw, base, C.cream, C.steelS, 3, 5),
-    mug(xm, base - 66, 1.3),
-    shadowed(rks, xr, base, C.cream, C.steelS, 3, 5),
-    hop(x0 - 14, 22, 1.6),
-    P(jp.d((W - jp.w) / 2, 178), C.cream),
+    `<ellipse cx="140" cy="232" rx="132" ry="10" fill="rgba(120,80,40,.16)"/>`,
+    bucket(14, 176, 1.05),
+    tank(70, 118, 0.95),
+    factory(150, 148, 1.15),
+    shadowed(t1, tx, 76, C.yel, C.yelS, 2, 4),
+    shadowed(t2, tx + t1.w + 14, 76, C.cop, C.copS, 2, 4),
+    shadowed(t3, tx - 4, 172, C.cream, C.steelS, 3, 6),
+    P(jp.d(tx, 222), C.cream),
+  ].join('');
+  files['logo-a-grow'] = { W, H, body };
+}
+
+// ===== 案B「ジョッキ」：FACTORY の O がジョッキ =====
+{
+  const W = 720, H = 260;
+  const t1 = text(lil, 'HOMEBREW', 64, 0.03), t2 = text(lil, 'to', 44);
+  const fact = text(lil, 'FACT', 100, 0.02), ry = text(lil, 'RY', 100, 0.02);
+  const mugW = 52;
+  const total2 = fact.w + 8 + mugW + 10 + ry.w;
+  const x2 = (W - total2) / 2;
+  const total1 = t1.w + 14 + t2.w, x1 = (W - total1) / 2;
+  const jp = text(mpB, SUB_JP, 24, 0.12);
+  const body = [
+    shadowed(t1, x1, 74, C.yel, C.yelS, 2, 4),
+    shadowed(t2, x1 + t1.w + 14, 74, C.cop, C.copS, 2, 4),
+    shadowed(fact, x2, 180, C.cream, C.steelS, 3, 6),
+    mug(x2 + fact.w + 8, 180 - 70, 1.4),
+    shadowed(ry, x2 + fact.w + 8 + mugW + 10, 180, C.cream, C.steelS, 3, 6),
+    hop(x1 - 40, 26, 1.5),
+    P(jp.d((W - jp.w) / 2, 230), C.cream),
   ].join('');
   files['logo-b-mug'] = { W, H, body };
 }
 
 // ===== 案C「看板」：木の看板＋銅のケトル屋根 =====
 {
-  const W = 640, H = 260;
-  const t = text(lil, 'BREW WORKS', 64, 0.03);
-  const jp = text(mpB, 'ブリューワークス', 22, 0.14);
-  const bx = 50, bw = 540, by = 92, bh = 140;
+  const W = 640, H = 300;
+  const t1 = text(lil, 'HOMEBREW to', 46, 0.03), t2 = text(lil, 'FACTORY', 76, 0.04);
+  const jp = text(mpB, SUB_JP, 20, 0.12);
+  const bx = 60, bw = 520, by = 92, bh = 196;
   const body = [
-    // 吊り金具
     `<rect x="120" y="40" width="8" height="56" rx="4" fill="${C.steelD}"/>`,
     `<rect x="512" y="40" width="8" height="56" rx="4" fill="${C.steelD}"/>`,
-    // 銅のドーム（ケトルの頭）
     `<path d="M220 96a100 72 0 0 1 200 0z" fill="${C.cop}"/>`,
     `<path d="M352 37a100 72 0 0 1 68 59h-68z" fill="${C.copS}"/>`,
     `<rect x="312" y="14" width="16" height="16" rx="3" fill="${C.cop}"/>`,
     `<rect x="322" y="14" width="6" height="16" fill="${C.copS}"/>`,
     `<circle cx="275" cy="62" r="7" fill="${C.copL}"/>`,
-    // 看板
     `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="16" fill="${C.wood}"/>`,
     `<rect x="${bx + bw * 0.68}" y="${by}" width="${bw * 0.32}" height="${bh}" rx="16" fill="${C.woodS}"/>`,
     `<rect x="${bx + bw * 0.68}" y="${by}" width="20" height="${bh}" fill="${C.woodS}"/>`,
     `<rect x="${bx + 10}" y="${by + 10}" width="${bw - 20}" height="${bh - 20}" rx="10" fill="${C.ink}"/>`,
-    shadowed(t, (W - t.w) / 2, by + 78, C.yel, C.yelS, 0, 4),
-    P(jp.d((W - jp.w) / 2, by + 112), C.cream),
-    hop(bx - 14, by + 44, 1.4),
-    hop(bx + bw - 20, by + 44, 1.4),
+    shadowed(t1, (W - t1.w) / 2, by + 66, C.yel, C.yelS, 0, 3),
+    shadowed(t2, (W - t2.w) / 2, by + 136, C.cream, C.steelS, 0, 4),
+    P(jp.d((W - jp.w) / 2, by + 174), C.cop),
+    hop(bx - 14, by + 70, 1.4),
+    hop(bx + bw - 20, by + 70, 1.4),
   ].join('');
   files['logo-c-sign'] = { W, H, body };
 }
 
-// ===== アプリアイコン（案Aのタンクを使う）=====
+// ===== アプリアイコン：バケツ→タンク（育つ）=====
 {
   const W = 512, H = 512;
   const body = [
-    `<rect width="512" height="512" rx="112" fill="${C.wall}"/>`,
-    `<rect y="360" width="512" height="152" fill="${C.floor2}"/>`,
-    `<ellipse cx="200" cy="468" rx="120" ry="20" fill="rgba(120,80,40,.16)"/>`,
-    tank(110, 60, 3.0),
-    mug(300, 262, 3.4),
+    `<rect width="512" height="512" fill="${C.wall}"/>`,
+    `<rect y="370" width="512" height="142" fill="${C.floor2}"/>`,
+    `<ellipse cx="270" cy="470" rx="200" ry="20" fill="rgba(120,80,40,.16)"/>`,
+    bucket(52, 300, 2.6),
+    tank(206, 60, 3.4),
   ].join('');
-  files['icon-a'] = { W, H, body: `<clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath><g clip-path="url(#r)">${body}</g>` };
+  files['icon'] = { W, H, body: `<clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath><g clip-path="url(#r)">${body}</g>` };
 }
 
 fs.mkdirSync(out, { recursive: true });
+for (const f of fs.readdirSync(out)) if (f.endsWith('.svg')) fs.unlinkSync(`${out}/${f}`);
 for (const [k, v] of Object.entries(files)) {
   fs.writeFileSync(`${out}/${k}.svg`, svg(v.W, v.H, v.body));
 }
-// 確認用：暗い背景と明るい背景に並べたページ
+// 確認用ページ
 const page = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#efe3cc;font-family:sans-serif}
-.row{display:flex;gap:16px;padding:16px;align-items:center}.d{background:#3a2e27}.w{background:#a8553b}
+.row{display:flex;gap:16px;padding:16px;align-items:center}.d{background:#3a2e27}
 img{display:block}</style>
-${['logo-a-tank', 'logo-b-mug', 'logo-c-sign'].map(k => `<div class="row d"><img src="${k}.svg" width="480"></div>`).join('')}
-<div class="row"><img src="icon-a.svg" width="160"><img src="icon-a.svg" width="64"><img src="icon-a.svg" width="32"></div>`;
+${['logo-a-grow', 'logo-b-mug', 'logo-c-sign'].map(k => `<div class="row d"><img src="${k}.svg" width="500"></div>`).join('')}
+<div class="row"><img src="icon.svg" width="160"><img src="icon.svg" width="64"><img src="icon.svg" width="32"></div>`;
 fs.writeFileSync(`${out}/preview.html`, page);
