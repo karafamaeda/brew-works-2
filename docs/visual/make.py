@@ -84,6 +84,27 @@ def coin_pop(cx, cy, val):
 def sackpile(cx, base, col, n=3):
     for k in range(n): sack(cx-14+k*14, base-(k % 2)*4, col)
 
+def crate(cx, base, kind, n):
+    """材料は『種類ごとの箱』で見せる。中身が何種類あっても箱は5つのまま"""
+    locked = n == 0
+    def body():
+        if not locked:
+            if kind == 'malt': [sack(cx-14+k*14, base-30-(k % 2)*3, [C['yel'], C['stout'], '#f3dea0'][k]) for k in range(3)]
+            if kind == 'hop': [hopc(cx-12+k*12, base-30) for k in range(3)]
+            if kind == 'yeast': [jar(cx-11+k*22, base-30, jc) for k, jc in enumerate((C['blue'], '#8e5ad6'))]
+            if kind == 'water':
+                Q.cylinder(cx-8, base-58, 7, 24, C['glass'], C['steelL']); rect(cx+2, base-50, 16, 20, C['cream'], 3); rect(cx+2, base-44, 16, 5, C['blue'], 0)
+        rect(cx-26, base-34, 52, 32, C['wood'] if not locked else '#c9b9a3', 4)
+        for yy in (base-24, base-14): rect(cx-26, yy, 52, 2, C['woodS'] if not locked else '#b3a38d')
+        rect(cx-26, base-34, 52, 6, C['woodL'] if not locked else '#d9cbb7', 3)
+    Q.outlined(body)
+    lab = {'malt': '麦芽', 'hop': 'ホップ', 'yeast': '酵母', 'water': '水・塩', 'adj': '副原料'}[kind]
+    a(f'<text x="{cx}" y="{base-9}" font-size="10" font-weight="900" text-anchor="middle" fill="{INK if not locked else "#8c7d6b"}">{lab}</text>')
+    if locked:
+        a(f'<g transform="translate({cx},{base-50})"><rect x="-8" y="-4" width="16" height="13" rx="3" fill="{C["steelD"]}" stroke="{INK}" stroke-width="2"/><path d="M-5,-4 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="{INK}" stroke-width="2.4"/></g>')
+    else:
+        a(f'<g transform="translate({cx+22},{base-36})"><circle r="10" fill="{C["yel"]}" stroke="{INK}" stroke-width="2"/><text y="4" font-size="10" font-weight="900" text-anchor="middle" fill="{INK}">{n}</text></g>')
+
 def mill2(cx, base): Q.mill(cx, base)
 def mash2(cx, base): Q.mash_tun(cx, base)
 def kettle2(cx, base): Q.kettle(cx, base)
@@ -181,7 +202,7 @@ def need_tag(cx, y, s):
 
 # ---------- 行の位置（上→下） ----------
 #  店 56-226 / タップ 226-286 / 冷蔵庫 286-386 / ファーメンター 386-536 / ブリューハウス 536-686 / 材料 686-776
-ROWS = dict(shop=(56, 226), tap=(226, 286), fridge=(286, 386), ferm=(386, 536), brew=(536, 686), mat=(686, 776))
+ROWS = dict(shop=(56, 216), tap=(216, 276), fridge=(276, 366), ferm=(366, 516), brew=(516, 664), mat=(664, 776))
 
 def row_contents(night_shop):
     y0, y1 = ROWS['shop']
@@ -215,10 +236,9 @@ def row_contents(night_shop):
     a(f'<g transform="translate(356,{by0+70})"><rect x="-17" y="-8" width="34" height="16" rx="8" fill="{C["blue"]}"/><text x="0" y="4" font-size="9" font-weight="900" text-anchor="middle" fill="#fff">冷却</text></g>')
     # 材料
     ay0, ay1 = ROWS['mat']
-    mb = ay0+40
-    Q.outlined(lambda: (sackpile(56, mb, C['yel']), sackpile(126, mb, C['stout'])))
-    for k in range(3): S(196+k*16, mb+2, 1, lambda k=k: hopc(196+k*16, mb+2))
-    Q.outlined(lambda: [jar(270+k*22, mb+2, jc) for k, jc in enumerate((C['blue'], '#8e5ad6'))])
+    mb = ay0+62
+    for i, (kind, n) in enumerate((('malt', 6), ('hop', 4), ('yeast', 3), ('water', 2), ('adj', 0))):
+        crate(38+i*58, mb, kind, n)
     # スタッフ
     S(345, by1-4, .75, lambda: person2(345, by1-4, C['blue'], 'short', apron=C['green']))
 
@@ -256,7 +276,7 @@ def room(r, base, accent=None):
 def slab(y):
     rect(0, y-5, W, 10, C['hair']); rect(0, y-5, W, 3, '#7a5236')
 
-def screen_b():
+def screen_b(drawer=False):
     begin()
     # 店：夜のバー（濃い木の壁、電球、窓の夜空）
     y0, y1 = ROWS['shop']
@@ -272,27 +292,69 @@ def screen_b():
     for lx in (110, 280): el(lx, y1-40, 90, 40, 'rgba(255,214,140,.10)')
     # タップ：レンガ
     ty0, ty1 = ROWS['tap']; rect(0, ty0, W, ty1-ty0, C['wall'])
-    for yy in range(ty0+6, ty1, 12): rect(0, yy, W, 2, C['wall2'])
+    for r_, yy in enumerate(range(ty0+6, ty1, 12)):
+        rect(0, yy, W, 2, C['wall2'])
+        for xx in range((r_ % 2)*14, W, 28): rect(xx, yy-10, 2, 10, C['wall2'])
     # 冷蔵庫：冷たい青白タイル
     fy0, fy1 = ROWS['fridge']; rect(0, fy0, W, fy1-fy0, '#dcebf0')
     for xx in range(0, W, 26): rect(xx, fy0, 1.5, fy1-fy0, '#c6dde6')
+    for xx in range(0, W, 18): el(xx+9, fy0+4, 10, 6, '#ffffff')   # 天井の霜
+    # 冷却ファン
+    rect(300, fy0+14, 44, 26, C['steel'], 4); el(312, fy0+27, 9, 9, C['steelD']); el(332, fy0+27, 9, 9, C['steelD'])
+    for k, (fx, fy) in enumerate(((290, fy0+60), (358, fy0+52))):
+        a(f'<path d="M{fx-4},{fy} h8 M{fx},{fy-4} v8 M{fx-3},{fy-3} l6,6 M{fx+3},{fy-3} l-6,6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/>')
     # ファーメンター：ステンレスの壁
     my0, my1 = ROWS['ferm']; rect(0, my0, W, my1-my0, C['steelL'])
     for xx in range(0, W, 65): rect(xx, my0, 2, my1-my0, C['steel'])
     rect(0, my1-24, W, 24, '#e2e7e9')
+    for xx in range(14, W, 40): rect(xx, my1-14, 22, 4, '#c9d1d5', 2)   # 床の排水みぞ
+    # グリコール配管（青＝冷水、銀＝CO2）
+    for yy, col in ((my0+16, C['blue']), (my0+26, C['steelS'])):
+        a(f'<rect x="0" y="{yy}" width="{W}" height="6" rx="3" fill="{col}" stroke="{INK}" stroke-width="1.5"/>')
+    for xx in (80, 160):
+        a(f'<rect x="{xx+24}" y="{my0+20}" width="4" height="40" fill="{C["blue"]}" stroke="{INK}" stroke-width="1.2"/>')
     # ブリューハウス：クリームのタイル
     by0, by1 = ROWS['brew']; rect(0, by0, W, by1-by0, C['floor'])
     for yy in range(by0, by1, 22): rect(0, yy, W, 1.5, C['floor2'])
     for xx in range(0, W, 22): rect(xx, by0, 1.5, by1-by0, C['floor2'])
+    # 壁の配管とバルブ、窓、今日の仕込みボード
+    a(f'<rect x="0" y="{by0+44}" width="{W}" height="7" rx="3" fill="{C["steel"]}" stroke="{INK}" stroke-width="1.5"/>')
+    for vx in (110, 240):
+        a(f'<rect x="{vx-3}" y="{by0+38}" width="6" height="18" rx="2" fill="{C["steelD"]}" stroke="{INK}" stroke-width="1.5"/><rect x="{vx-9}" y="{by0+34}" width="18" height="5" rx="2.5" fill="{C["red"]}" stroke="{INK}" stroke-width="1.5"/>')
+    a(f'<rect x="168" y="{by0+8}" width="58" height="30" rx="4" fill="#2f3a33" stroke="{INK}" stroke-width="2"/>')
+    a(f'<text x="197" y="{by0+20}" font-size="7.5" font-weight="800" text-anchor="middle" fill="#e9efe6">今日の仕込み</text><text x="197" y="{by0+32}" font-size="9" font-weight="900" text-anchor="middle" fill="{C["yel"]}">ペールエール</text>')
     # 材料：木の倉庫
-    ay0, ay1 = ROWS['mat']; rect(0, ay0, W, ay1-ay0, C['woodL'])
-    for yy in range(ay0+14, ay1, 16): rect(0, yy, W, 2, C['wood'])
+    ay0, ay1 = ROWS['mat']; rect(0, ay0, W, ay1-ay0, '#d9b98d')
+    for xx in range(0, W, 24): rect(xx, ay0, 2, ay1-ay0, '#c9a676')
+    rect(0, ay0+64, W, ay1-ay0-64, '#bfa07a')                       # コンクリの床
+    # 奥のシャッター（仕入れの搬入口）
+    a(f'<rect x="318" y="{ay0+30}" width="64" height="34" rx="3" fill="{C["steel"]}" stroke="{INK}" stroke-width="2"/>')
+    for k in range(4): rect(320, ay0+35+k*7, 60, 2, C['steelS'])
+    for k in range(5): a(f'<path d="M{320+k*12},{ay0+62} l6,-6 h6 l-6,6 z" fill="{C["yel"]}"/>')
     for yy in (ROWS['tap'][0], ROWS['fridge'][0], ROWS['ferm'][0], ROWS['brew'][0], ROWS['mat'][0]): slab(yy)
     row_contents(True)
     for r, lab in (('fridge', '冷蔵庫'), ('ferm', 'ファーメンター'), ('brew', 'ブリューハウス'), ('mat', '材料')):
-        plate(8, ROWS[r][0]+8, lab, left=(r == 'brew'))
+        plate(8, ROWS[r][0]+8, lab, left=(r in ('brew',)))
     side_tab('L', 430, 'ケグ洗浄'); side_tab('R', 300, '缶詰め', True)
-    hud(); effects(); quest_bar(); bottom_bar(); end('screen-b.svg')
+    hud(); effects(); quest_bar(); bottom_bar()
+    if drawer: malt_drawer(); end('screen-b-drawer.svg')
+    else: end('screen-b.svg')
+
+def malt_drawer():
+    """麦芽の箱をタップしたとき：種類の一覧が下から出る"""
+    rect(0, 0, W, H, 'rgba(30,20,15,.55)', 0)
+    box(10, 470, 370, 300, C['cream'], 18, 3, lip=False)
+    otext(30, 502, '麦芽', 18); a(f'<text x="80" y="501" font-size="12" font-weight="800" fill="{INK}">6 / 12 種類</text>')
+    a(f'<g transform="translate(358,492)"><circle r="13" fill="{C["red"]}" stroke="{INK}" stroke-width="2.5"/><path d="M-5,-5 l10,10 M5,-5 l-10,10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>')
+    items = [('ピルスナー', '#f6e3a0', 1), ('ペール', C['yel'], 1), ('ミュンヘン', '#e0a24a', 1), ('クリスタル', '#c9773d', 1), ('チョコ', '#6b4a33', 1), ('ロースト', C['stout'], 1),
+             ('小麦', '#f3dea0', 0), ('オーツ', '#e8d3a8', 0), ('ライ', '#c9a66b', 0), ('スモーク', '#8a5a3a', 0), ('？', '#ccc', 0), ('？', '#ccc', 0)]
+    for k, (nm, col, have) in enumerate(items):
+        cx = 63+(k % 4)*88; cy = 520+(k//4)*80
+        box(cx-38, cy, 76, 70, '#fff' if have else '#e6ddd0', 12, 2, lip=False)
+        if have: Q.outlined(lambda cx=cx, cy=cy, col=col: sack(cx, cy+44, col))
+        else: a(f'<text x="{cx}" y="{cy+40}" font-size="22" font-weight="900" text-anchor="middle" fill="#b9ab98">？</text>')
+        a(f'<text x="{cx}" y="{cy+62}" font-size="10" font-weight="900" text-anchor="middle" fill="{INK if have else "#a89a88"}">{nm if have else "未入手"}</text>')
+    box(60, 760-6, 270, 0.1, C['cream'], 0, 0, lip=False)
 
 # ================= パレット =================
 def palette():
@@ -311,5 +373,5 @@ def palette():
     end('palette.svg')
 
 if __name__ == '__main__':
-    screen_a(); screen_b(); palette()
+    screen_a(); screen_b(); screen_b(True); palette()
     import sheet2  # 部品一覧 parts.svg
