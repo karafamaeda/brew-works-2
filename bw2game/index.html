@@ -558,27 +558,90 @@ function upDesc(u){
 
 /* ================= audio ================= */
 let AC=null,master=null;
-function audio(){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination)}if(AC.state==='suspended')AC.resume();master.gain.value=S.snd?S.vol:0}catch(e){}}
+function audio(){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.connect(AC.destination)}if(AC.state==='suspended')AC.resume();master.gain.value=S.snd?S.vol:0;if(S.bgmOn==null)S.bgmOn=1;if(S.snd&&S.bgmOn)SND.startBgm();else SND.stopBgm();SND.setBgmVol(S.bgmVol??1)}catch(e){}}
 function tone(f,d,type='sine',v=.3,slide=0,delay=0){if(SIM||!AC||!S.snd)return;const t0=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();
  o.type=type;o.frequency.setValueAtTime(f,t0);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),t0+d);
  g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+d);o.connect(g);g.connect(master);o.start(t0);o.stop(t0+d+.03)}
 function noise(d,v,ff,delay=0){if(SIM||!AC||!S.snd)return;const t0=AC.currentTime+delay,b=AC.createBuffer(1,Math.floor(AC.sampleRate*d),AC.sampleRate),a=b.getChannelData(0);
  for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
  s.buffer=b;f.type='bandpass';f.frequency.value=ff;g.gain.value=v;s.connect(f);f.connect(g);g.connect(master);s.start(t0)}
-const vib=p=>{try{if(AC&&S.snd&&navigator.vibrate)navigator.vibrate(p)}catch(e){}};
+/*SND*/const vib=p=>{try{if(AC&&S.snd&&navigator.vibrate)navigator.vibrate(p)}catch(e){}};
 let lastPop=0;
 const sfx={
- pop:n=>{tone(380*Math.pow(1.07,Math.min(n,24)),.09,'sine',.35,1.7);vib(8)},
+ pop:n=>{SND.se.combo(n);vib(8)},
  put:()=>{const t=performance.now();if(t-lastPop<40)return;lastPop=t;tone(170,.07,'triangle',.45,.6);vib(10)},
- done:()=>{tone(280,.13,'sine',.45,2.4);noise(.55,.18,3200,.08);vib([20,30,20])},
- ccoin:n=>{const f=1100*Math.pow(1.045,Math.min(n,30));tone(f,.06,'square',.05);tone(f*1.33,.09,'square',.045,1,.05)},
- build:()=>{tone(85,.4,'sine',.7,.45);noise(.3,.3,350);vib(45)},
- tap:()=>tone(600,.05,'triangle',.2),
- fanfare:()=>{[523,659,784,1047].forEach((f,i)=>tone(f,.18,'triangle',.28,1,i*.09));tone(1047,.5,'sine',.25,1,.36);noise(.4,.12,5000,.36);vib([30,40,30,40,60])},
+ done:()=>{SND.se.full();vib([20,30,20])},
+ ccoin:n=>{n>=6?SND.se.coins():SND.se.coin()},
+ build:()=>{SND.se.ok();tone(85,.4,'sine',.5,.45);vib(45)},
+ tap:()=>SND.se.tap(),
+ fanfare:()=>{SND.se.perfect();vib([30,40,30,40,60])},
  whoosh:()=>noise(.18,.12,1800),
  land:()=>{tone(70,.5,'sine',.8,.4);noise(.4,.4,250);vib(80)},
+ scaleUp:()=>SND.se.scaleUp(),
  truck:()=>{tone(110,.6,'sawtooth',.12,.7);noise(.6,.15,500)},
 };
+/* ===== BW2 の音（docs/design/sound.md・PR #6 から）。WebAudio だけで鳴らす。BGM は B ファンク（決定） ===== */
+const SND=(()=>{let ac=null,out=null,nbuf=null,bus=null,bgmG=null;
+ const mtof=m=>440*2**((m-69)/12);
+ function A(){if(!AC||!S.snd||SIM)return null;if(!ac){ac=AC;const comp=ac.createDynamicsCompressor();out=ac.createGain();out.gain.value=.9;out.connect(comp);comp.connect(master);bgmG=ac.createGain();bgmG.gain.value=.55;bgmG.connect(comp);
+  nbuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}return ac.currentTime}
+ function env(g,t,v,a,d){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
+ function tn(t,f,d,v=.2,type='sine',o={}){const s=ac.createOscillator(),g=ac.createGain();s.type=type;s.frequency.setValueAtTime(f,t);if(o.to)s.frequency.exponentialRampToValueAtTime(o.to,t+(o.st||d));let n=s;if(o.lp){const fl=ac.createBiquadFilter();fl.type='lowpass';fl.frequency.setValueAtTime(o.lp,t);if(o.lpTo)fl.frequency.exponentialRampToValueAtTime(o.lpTo,t+d);s.connect(fl);n=fl}n.connect(g);g.connect(o.dest||bus||out);env(g,t,v,o.a||.005,d);s.start(t);s.stop(t+(o.a||.005)+d+.05)}
+ function nz(t,d,v=.2,ft='bandpass',f=1000,o={}){const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf;s.loop=true;fl.type=ft;fl.frequency.setValueAtTime(f,t);if(o.to)fl.frequency.exponentialRampToValueAtTime(o.to,t+d);fl.Q.value=o.q||1;s.connect(fl);fl.connect(g);g.connect(o.dest||bus||out);env(g,t,v,o.a||.005,d);s.start(t);s.stop(t+(o.a||.005)+d+.05)}
+ const metal=(t,f,d,v=.12)=>[1,2.76,5.4,8.93].forEach((r,i)=>tn(t,f*r,d/(1+i*.6),v/(1+i),'sine'));
+ const coin=(t,v=.13)=>{tn(t,1568,.07,v,'square',{lp:5000});tn(t+.07,2093,.35,v,'square',{lp:5000});tn(t+.07,4186,.2,v*.3)};
+ const arp=(t,ns,gap,d,v,type='triangle')=>ns.forEach((m,i)=>tn(t+i*gap,mtof(m),d,v,type));
+ const sparkle=(t,n=6,v=.05)=>{for(let i=0;i<n;i++)tn(t+i*.05+Math.random()*.03,mtof(96+[0,4,7,11,12,16][i%6]),.25,v,'sine')};
+ const thump=(t,v=.5)=>tn(t,140,.18,v,'sine',{to:45,st:.15});
+ const brass=(t,ms,d,v=.07)=>ms.forEach(m=>{tn(t,mtof(m),d,v,'sawtooth',{lp:600,lpTo:2400,a:.03});tn(t,mtof(m)*1.006,d,v*.6,'sawtooth',{lp:900,a:.03})});
+ const cheer=(t,d=1.2)=>{for(let i=0;i<8;i++)nz(t+i*.08,d-.3,.035,'bandpass',600+Math.random()*900,{q:3,a:.15})};
+ const scale=[0,2,4,5,7,9,11,12,14,16,17,19];
+ const P=f=>(...a)=>{const t=A();if(t!=null)try{f(t,...a)}catch(e){}};
+ const se={
+  tap:P(t=>tn(t,1200,.05,.2,'sine',{to:900})),
+  ok:P(t=>{tn(t,880,.06,.12,'triangle');tn(t+.06,1318,.1,.12,'triangle')}),
+  combo:P((t,n)=>{const m=72+scale[n%12];tn(t,mtof(m),.15,.12,'triangle');tn(t,mtof(m+12),.12,.04,'sine');if(n%6===5)sparkle(t+.1,5,.04)}),
+  coin:P(t=>coin(t,.08)),coins:P(t=>{for(let i=0;i<10;i++)coin(t+i*.07+Math.random()*.03,.06)}),
+  keg:P(t=>{thump(t,.5);metal(t+.01,330,.5,.1)}),
+  full:P(t=>{nz(t,.4,.25,'bandpass',1500,{to:2600});tn(t+.35,1046,.12,.1,'triangle');tn(t+.45,1568,.25,.1,'triangle')}),
+  perfect:P(t=>{arp(t,[84,88,91,96],.05,.25,.12);sparkle(t+.18,6,.05)}),
+  good:P(t=>{tn(t,mtof(79),.1,.12,'triangle');tn(t+.08,mtof(84),.2,.12,'triangle')}),
+  miss:P(t=>tn(t,220,.25,.12,'sawtooth',{to:130,lp:700})),
+  bell:P(t=>{metal(t,1760,.6,.05);metal(t+.12,1318,.7,.04)}),
+  order:P(t=>{tn(t,220,.35,.08,'sawtooth',{lp:1500});tn(t,277,.35,.08,'sawtooth',{lp:1500});
+   for(let i=0;i<6;i++){thump(t+.45+i*.13,.45);metal(t+.46+i*.13,300+i*15,.25,.05)}
+   nz(t+1.3,.9,.12,'lowpass',200,{to:900,a:.2});tn(t+1.3,50,.9,.08,'sawtooth',{to:90,lp:300});
+   const f=t+2.1;brass(f,[60,64,67],.18);brass(f+.2,[60,64,67],.18);brass(f+.4,[65,69,72],.3);brass(f+.75,[67,71,74,79],1.1,.08);
+   thump(f,.5);thump(f+.4,.5);thump(f+.75,.6);nz(f+.75,1.4,.06,'highpass',6000);for(let i=0;i<22;i++)coin(f+.9+i*.06+Math.random()*.04,.05);cheer(f+.8)}),
+  fever:P(t=>{nz(t,1,.1,'bandpass',300,{to:5000,q:2,a:.6});tn(t,mtof(60),1,.06,'sawtooth',{to:mtof(84),lp:3000});const f=t+1;thump(f,.6);brass(f,[67,72,76],.15,.09);brass(f+.18,[67,72,76,79],.6,.09);nz(f,1,.06,'highpass',6000);cheer(f+.1);sparkle(f+.2,8,.05)}),
+  discover:P(t=>{for(let i=0;i<10;i++)nz(t+i*.06,.05,.05+i*.012,'bandpass',1500,{q:1.5});nz(t+.65,.15,.15,'bandpass',800,{to:3000});const f=t+.8;arp(f,[72,76,79,84,88],.04,1.2,.08,'triangle');brass(f,[60,67,76],1.2,.05);sparkle(f+.25,8,.05)}),
+  card:P(t=>{nz(t,.25,.08,'bandpass',2500,{to:900,q:1.2});tn(t+.25,mtof(81),.5,.08,'sine');tn(t+.33,mtof(88),.7,.08,'sine')}),
+  scaleUp:P(t=>{for(let i=0;i<8;i++)thump(t+i*.12,.25+i*.04);nz(t,1,.05,'lowpass',300,{to:3000});const f=t+1;[[60,64,67],[62,65,69],[64,67,71],[65,69,72,77]].forEach((c,i)=>{brass(f+i*.22,c,i<3?.2:1.6,.08);thump(f+i*.22,.5)});nz(f+.66,2,.07,'highpass',5000);cheer(f+.7,1.6);sparkle(f+.8,12,.05)}),
+  leak:P(t=>{for(let i=0;i<3;i++)nz(t+i*.25,.18,.12,'highpass',2500);tn(t,660,.15,.08,'square',{lp:2000});tn(t+.25,660,.15,.08,'square',{lp:2000})}),
+  fixed:P(t=>{metal(t,880,.2,.06);arp(t+.08,[76,79,84],.06,.2,.1)}),
+ };
+ /* BGM：B ファンク 108bpm。通常 → ラッシュ → フィーバーで楽器が重なり、テンポも少し上がる */
+ const kick=(t,v=.45)=>tn(t,120,.22,v,'sine',{to:42,st:.18}),snare=(t,v=.12)=>{nz(t,.14,v,'bandpass',1800,{q:.8});tn(t,190,.08,v*.8,'triangle')};
+ const hat=(t,v=.04,d=.04)=>nz(t,d,v,'highpass',8000),clap=(t,v=.08)=>{for(let i=0;i<3;i++)nz(t+i*.012,.09,v,'bandpass',1400,{q:1.2})};
+ const bass=(t,m,d,v=.16)=>tn(t,mtof(m),d,v,'sawtooth',{lp:500,lpTo:200});
+ const FK={bpm:108,sw:.04,ch:[[57,60,64,67],[62,66,69,72],[57,60,64,67],[53,57,60,64]],bs:[33,38,33,29],
+  bp:[0,null,null,12,null,null,7,null,10,null,12,null,null,7,null,3],mel:[81,null,79,81,null,84,null,81,79,null,76,null,79,null,null,null],
+  step(s,t,c,L,b){const C=this.ch[c],sp=b;
+   if(s===0||s===8||(L>=1&&s===10))kick(t,.45);if(s===4||s===12)snare(t,.13);
+   const o=this.bp[s];if(o!==null)bass(t,this.bs[c]+o,sp*1.4,.18);
+   if(s%2===0)hat(t,s%4===2?.05:.03);
+   if(s===2||s===7||s===11)C.forEach(m=>tn(t,mtof(m),sp*.7,.03,'square',{lp:1800}));
+   if(L>=1){if(s%2===1)hat(t,.025);if(s===0)C.forEach(m=>tn(t,mtof(m),sp*15,.018,'sawtooth',{lp:900,a:.2}))}
+   if(L>=2){if(s===4||s===12)clap(t);const m=this.mel[s];if(m)tn(t,mtof(m+(c===1?2:c===3?-4:0)),sp*1.6,.05,'sawtooth',{lp:2600,a:.01})}}};
+ const TM=[1,1.07,1.14];let layer=0,stepN=0,next=0,timer=null;
+ function sched(){if(!ac||!S.snd||!S.bgmOn){stopBgm();return}const b=60/(FK.bpm*TM[layer])/4;bus=bgmG;
+  try{while(next<ac.currentTime+.15){const st=stepN%16,c=Math.floor(stepN/16)%4;FK.step(st,next+(st%2?FK.sw*b*2:0),c,layer,b);next+=b;stepN++}}finally{bus=null}}
+ function startBgm(){if(timer||SIM||!S.snd||!S.bgmOn)return;const t=A();if(t==null)return;stepN=0;next=t+.1;timer=setInterval(sched,40)}
+ function stopBgm(){clearInterval(timer);timer=null}
+ function setLayer(l){if(l===layer)return;if(l===2&&layer<2)se.fever();layer=l}
+ function setBgmVol(v){if(bgmG)bgmG.gain.value=.55*v}
+ return {se,startBgm,stopBgm,setLayer,setBgmVol}})();
+
 
 /* ================= canvas ================= */
 const cv=$('cv'),cx=cv.getContext('2d');
@@ -641,7 +704,7 @@ function kcTick(dt){kcT-=dt;if(kcT>0)return;kcT=.5;S.cards=S.cards||[];
  if(S.cards.length<want){const c=KCARDS.find(c=>!kcHas(c[0]));if(c)giveCard(c[0])}
  if(!SIM&&kcQ.length&&!$('kcard').classList.contains('on'))showCardDrop()}
 function showCardDrop(){const n=kcQ.length,c=KCARDS.find(c=>c[0]===kcQ[0]);kcQ=[];const e=$('kcard');
- e.innerHTML=`<small>${L('知識カード','Knowledge card')} +${n}</small><b>${esc(c[2])}</b>`;e.dataset.id=c[0];e.classList.remove('on');void e.offsetWidth;e.classList.add('on');sfx.tap();
+ e.innerHTML=`<small>${L('知識カード','Knowledge card')} +${n}</small><b>${esc(c[2])}</b>`;e.dataset.id=c[0];e.classList.remove('on');void e.offsetWidth;e.classList.add('on');SND.se.card();
  setTimeout(()=>e.classList.remove('on'),2600)}
 function cardsHTML(){const own=S.cards||[];S.newCards=0;const groups=[...new Set(KCARDS.map(c=>c[1]))];
  let h=`<div class="hd">🧠 ${L('知識カード','Knowledge cards')} ${own.length}/${KCARDS.length}　<span style="font-weight:600">${L('仕込み・販売・発見でもらえる。タップで読む','From brewing, selling and discoveries. Tap to read')}</span></div>`;
@@ -710,7 +773,7 @@ function stepTrouble(dt){if(SIM||S.tut<4||S.up.stage<1)return;R.troubles=R.troub
  const cand=[];R.tanks.forEach((tk,i)=>{if(i<S.up.tanks&&tk.st==='ferm'&&tk.t>12)cand.push(['tank'+i,'tank'])});
  for(const K of activeBH()){if(R[K[0]].st==='run')cand.push([K[0],'mill']);if(R[K[2]].st==='boil')cand.push([K[2],'kettle']);if(R[K[3]].st==='cool')cand.push([K[3],'hx'])}
  const f=cand.filter(c=>!trbOn(c[0]));if(!f.length)return;const [k,ty]=f[Math.floor(Math.random()*f.length)],v=TRB[ty][Math.floor(Math.random()*TRB[ty].length)];
- R.troubles.push({k,ic:v[0],n:v[1],t:40,max:40});const c=cen(rectOf(k));sfx.tap();shake(4);ring(c.x,c.y,'#e5483a',110);toast('⚠️ '+N(v[1])+' — '+L('駆けつけて直そう！','Run over and fix it!'))}
+ R.troubles.push({k,ic:v[0],n:v[1],t:40,max:40});const c=cen(rectOf(k));SND.se.leak();shake(4);ring(c.x,c.y,'#e5483a',110);toast('⚠️ '+N(v[1])+' — '+L('駆けつけて直そう！','Run over and fix it!'))}
 function startFix(t){startMG(t.k,'🔧 '+N(t.n)+L('！ 直す','! Fix it'),q=>{const c=cen(rectOf(t.k));
  if(q===0){floatText(c.x,c.y-70,L('失敗…もう一回','Missed… again'),'#ff8a7a',16,1);return}
  R.troubles.splice(R.troubles.indexOf(t),1);const b=[0,0,5,10][q];
@@ -755,7 +818,7 @@ function shipUnit(kr){ // 出荷ドック：特注に合えば特注、ほかは
  if(o){R.orders.splice(R.orders.indexOf(o),1);const now=S.clock||0;S.ordStreak=now-(S.ordLast||-999)<ORD_WIN?(S.ordStreak||0)+1:1;S.ordLast=now;
   const sm=1+.1*Math.min(5,S.ordStreak-1),v=Math.round(unitOrder(kr)*(o.gold?2:1)*sm);S.ordersDone=(S.ordersDone||0)+1;
   if(SIM){addCoins(v,c.x,c.y,0);return}
-  addCoins(v,c.x,c.y,o.gold?40:24);trucks.push({x:-60,t:0,y:ROOMS.dock.y+20});sfx.truck();sfx.fanfare();shake(o.gold?14:10);ring(c.x,c.y,'#ffd23f',180);ring(c.x,c.y,'#fff',120);confetti();if(o.gold)confetti();
+  addCoins(v,c.x,c.y,o.gold?40:24);trucks.push({x:-60,t:0,y:ROOMS.dock.y+20});SND.se.order();shake(o.gold?14:10);ring(c.x,c.y,'#ffd23f',180);ring(c.x,c.y,'#fff',120);confetti();if(o.gold)confetti();
   for(let j=0;j<6;j++)setTimeout(()=>{sfx.ccoin(6);ring(c.x+(Math.random()-.5)*120,c.y-40,'#ffd23f',60)},j*90);
   floatText(c.x,c.y-90,(o.gold?'👑 VIP ':'')+L('納品！','DELIVERED!'),'#ffd23f',30,1.8);if(S.ordStreak>1)floatText(c.x,c.y-130,'🔥 ×'+S.ordStreak+' '+L('連続！','STREAK!'),'#ff7a3a',22,1.8);
   const tier=Math.min(5,S.ordStreak),nm=STREAK_NAME[tier];
@@ -854,7 +917,7 @@ function stepProcess(dt){
  R.tanks.forEach((tk,i)=>{
   if(tk.st==='ferm'){tk.t-=trbOn('tank'+i)?0:dt*BX();if(tk.t<=0){const [sk,sl]=tStrain(i),n=Math.round(kegsPerBatch()*(sk==='bulk'?1+.03*sl:1)),U=unitSize(),nu=Math.ceil(n/U),toCold=S.rooms.cold&&(R.cold=R.cold||[]).length+nu<=coldCap();if(toCold||R.rack.length+nu<=rackCap()){const Q=Math.min(100,Math.max(0,(tk.tb||0)+batchQ(tk.hs,tk.hn,tk.hop))+(sk==='clean'?2*sl:0)+qcBoost(tk.rec));S.lastQ=Q;tk.tb=0;strainDrop(Q,i,sk,sl);let left=n;for(let j=0;j<nu;j++){const c=Math.min(U,left);left-=c;const u=mkU(tk.rec,Q,0,c,S.clock||0);if(toCold)R.cold.push({u,at:S.clock||0});else R.rack.push(u)}if(toCold&&!SIM){const a=cen(tankRect(i)),b=cen(ROOMS.cold);for(let j=0;j<Math.min(nu,4);j++)setTimeout(()=>flyItem('keg',a.x,a.y,b.x,b.y,mkU(tk.rec,Q,0,1),.7),j*120)}tk.st='cip';tk.t=BASE.cip*stepF('ferm');S.kegsMade+=n;dailyAdd('kegs',n);
    const c=cen(tankRect(i));foam(c.x,c.y-50,34);sfx.done();bounce('tank'+i);RAYS['tank'+i]=1;ring(c.x,c.y,'#fff',110);shake(5);floatText(c.x,c.y-80,'★'+qStars(Q)+' +🛢️×'+n.toLocaleString()+' '+N(recOf(tk.rec).n),'#fff',16,1.4);bounce('rack',.7);
-   if(!S.dex.includes(tk.rec)){S.dex.push(tk.rec);banner('📖 '+N(recOf(tk.rec).n),L('図鑑に登録！','Added to the Brewdex!'));sfx.fanfare()}}else tk.t=0}}
+   if(!S.dex.includes(tk.rec)){S.dex.push(tk.rec);banner('📖 '+N(recOf(tk.rec).n),L('図鑑に登録！','Added to the Brewdex!'));SND.se.discover()}}else tk.t=0}}
   else if(tk.st==='cip'&&(tk.t-=dt*BX())<=0)tk.st='idle';
  });
  // 熟成庫
@@ -1501,6 +1564,7 @@ function renderOther(){
  <div class="set">🌐 ${L('言語','Language')}<span class="sp"><button data-l="ja" class="${lang==='ja'?'on':''}">日本語</button><button data-l="en" class="${lang==='en'?'on':''}">EN</button></span></div>
  <div class="set">🔊 ${L('音','Sound')}<span class="sp"><button id="s_snd" class="${S.snd?'on':''}">${S.snd?'ON':'OFF'}</button></span></div>
  <div class="set">🎚 ${L('音量','Volume')}<span class="sp"><input id="s_vol" type="range" min="0" max="1" step=".05" value="${S.vol}"></span></div>
+ <div class="set">🎵 BGM<span class="sp"><button id="s_bgm" class="${S.bgmOn!==0?'on':''}">${S.bgmOn!==0?'ON':'OFF'}</button> <input id="s_bvol" type="range" min="0" max="1" step=".05" value="${S.bgmVol??1}" style="width:90px"></span></div>
  <div class="set">👀 ${L('簡易表示（積み荷を省略）','Simple view (fewer stacks)')}<span class="sp"><button id="s_simple" class="${S.simple?'on':''}">${S.simple?'ON':'OFF'}</button></span></div>
  <div class="set">📊 ${L('累計売上','Total sales')}<span class="sp">🪙 ${fmt(S.totalEarn)} · 🍺 ${fmt(S.sold)}</span></div>
  <div class="set">📖 ${L('遊び方','How to play')}<span class="sp"><button id="s_help">${L('見る','Show')}</button></span></div>
@@ -1510,6 +1574,7 @@ function renderOther(){
  $('list').querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>{const g=S.daily.g[+b.dataset.dl];if(g[2]>=g[1]&&!g[3]){g[3]=1;addCoins(dailyReward(),P.x,P.y-40,10);sfx.fanfare();confetti();renderOther();hud()}});
  $('list').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{lang=b.dataset.l;S.lang=lang;document.documentElement.lang=lang;renderTabs();renderList();hud()});
  $('s_snd').onclick=()=>{S.snd=S.snd?0:1;audio();renderOther()};
+ $('s_bgm').onclick=()=>{S.bgmOn=S.bgmOn===0?1:0;audio();renderOther()};$('s_bvol').oninput=e=>{S.bgmVol=+e.target.value;SND.setBgmVol(S.bgmVol)};
  $('s_vol').oninput=e=>{S.vol=+e.target.value;audio();sfx.pop(3)};
  $('s_help').onclick=()=>{$('sh_up').classList.remove('on');showHelp()};
  $('s_simple').onclick=()=>{S.simple=S.simple?0:1;renderOther()};
@@ -1543,7 +1608,7 @@ function stageUp(){
  // 引っ越し演出：旧店舗 → トラック → 新店舗
  const prev=STAGES[S.up.stage-1],mv=$('move');$('mv_a').innerHTML=svgI(prev.ic,null,'big');$('mv_b').innerHTML=svgI(STG().ic,null,'big');$('mv_t').innerHTML=svgI('🚚',null,'big');
  $('mv_tx').innerHTML=ico(esc(L('引っ越し中… ','Moving… ')+N(prev.n)+' → '+N(STG().n)));mv.classList.remove('on');void mv.offsetWidth;mv.classList.add('on');sfx.truck();
- setTimeout(()=>{sfx.land()},1500);setTimeout(()=>{mv.classList.remove('on');fx()},2300);
+ setTimeout(()=>{sfx.land();sfx.scaleUp()},1500);setTimeout(()=>{mv.classList.remove('on');fx()},2300);
 }
 function offerPerk(){
  const pool=Object.keys(PERKS).filter(k=>!hasPerk(k));if(!pool.length)return;
@@ -1689,6 +1754,7 @@ function loop(now){
  let dt=Math.min(.05,(now-last)/1000);last=now;const tt=now/1000;
  if(boostT>0)boostT-=dt;
  if(qte){qte.t+=dt;if(qte.t>qte.dur)resolveQTE(true)}
+ SND.setLayer(combo>=20?2:rushT>0?1:0);
  stepPlayer(dt);stepProcess(dt);stepCustomers(dt);stepStaff(dt);guideTick();kcTick(dt);
  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.sq?60:-20)*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
  for(const k in BOUNCE)BOUNCE[k]=Math.max(0,BOUNCE[k]-dt*1.8);for(const k in RAYS)RAYS[k]=Math.max(0,RAYS[k]-dt*.6);
