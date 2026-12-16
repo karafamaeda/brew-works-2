@@ -25,7 +25,6 @@ import { combineGrades, makeProtoRun, type ProtoRun } from './minigames/proto.ts
 import { C, Fx } from './proto/minigames/draw.ts';
 import { setMuted, sfx, unlock } from './proto/minigames/sfx.ts';
 import { mill } from './proto/minigames/games/mill.ts';
-import { mash } from './proto/minigames/games/mash.ts';
 import { hops } from './proto/minigames/games/hops.ts';
 import { racking } from './proto/minigames/games/racking.ts';
 import { kegFill } from './proto/minigames/games/kegfill.ts';
@@ -116,7 +115,7 @@ function makeRun(kind: Job['kind'], job: Job): ProtoRun {
   let r: ProtoRun;
   const guide = guideFor(() => r, !tutSeen.has(kind));
   switch (kind) {
-    case 'brew': r = makeProtoRun([step1(mill), step1(mash), step1(hops)], { guide, after: { text: t('mg.cooling'), sec: 1.6 } }); break;
+    case 'brew': r = makeProtoRun([step1(hops)], { guide, after: { text: t('mg.cooling'), sec: 1.2 } }); break; // ホップだけ（任意）
     case 'rack': r = makeProtoRun([step1(racking)], { guide }); break;
     case 'keg': r = makeProtoRun([step1(kegFill)], { guide }); break;
     case 'wash': r = makeProtoRun([step1(kegWash)], { guide }); break;
@@ -153,7 +152,15 @@ function startJob(j: Job) {
   }
   openMini(j);
 }
-function openMini(j: Job, recipe?: string[]) {
+/** ミニゲームは「たまに・任意」（2026-12-16 オーナー決定）。ふだんの仕事はタップ1回で終わる。 */
+function quickDone(j: Job, recipe?: string[]) {
+  const a = toScreen(jobAnchor(s, j));
+  sfx.clink();
+  fx.burst(a.x, a.y, 10, [C.yel, '#fff'], { kind: 'star', speed: 220, size: 6, g: 300 });
+  handle(complete(s, j.id, 'good', { recipe, parts: j.kind === 'brew' ? ['good'] : undefined }));
+}
+function openMini(j: Job, recipe?: string[], challenge = false) {
+  if (!challenge) { quickDone(j, recipe); return; }
   curJob = j;
   const f = getMiniGame(j.kind);
   if (!f) return;
@@ -401,6 +408,7 @@ function render() {
   if (sheet === 'recipe') drawRecipe(g, s, h, recipePick, {
     toggle: (id) => { recipePick = recipePick.includes(id) ? recipePick.filter((x) => x !== id) : [...recipePick, id]; },
     go: () => { const j = pendingBrew; sheet = null; pendingBrew = null; if (j && s.jobs.includes(j)) openMini(j, [...recipePick]); },
+    hops: () => { const j = pendingBrew; sheet = null; pendingBrew = null; if (j && s.jobs.includes(j)) openMini(j, [...recipePick], true); },
     close: closeSheet,
   });
   if (sheet === 'shop') drawShop(g, s, h, { buy: (id) => { handle(buy(s, id)); sheet = null; save(); }, close: closeSheet });
@@ -432,6 +440,7 @@ window.__game = {
   get camera() { return cam; },
   get sheet() { return sheet; },
   get minigame() { return mg ? mg.game.current() : null; },
+  closeMini() { mg = null; },
   get hits() { return hits.map((x) => ({ id: x.id, x: x.x + x.w / 2, y: x.y + x.h / 2 })); },
   step(sec: number) { for (let t2 = 0; t2 < sec; t2 += SIM_DT) handle(step(s, SIM_DT)); },
   simulate(sec: number, o?: SimOpts) { return simulate(s, sec, o); },

@@ -29,21 +29,29 @@ try {
   assert.ok(b, 'brew bubble is tappable');
   await page.mouse.click(b.x, b.y);
   assert.equal(await page.evaluate(() => __game.sheet), 'recipe');
-  const go = await hit('recipe:go');
-  await page.mouse.click(go.x, go.y);
-  assert.equal(await page.evaluate(() => __game.minigame), 'mill');
-  ok('吹き出し → 材料 → 仕込む → ミル');
+  // ホップ挑戦（任意）→ ホップのミニゲームが開く。「あとで」で閉じられる
+  const hb = await hit('recipe:hops');
+  assert.ok(hb, 'hop challenge button');
+  await page.mouse.click(hb.x + 10, hb.y + 10);
+  assert.equal(await page.evaluate(() => __game.minigame), 'hops');
+  ok('ホップ挑戦 → ホップのミニゲーム');
+  await page.evaluate(() => __game.closeMini && __game.closeMini());
 
-  // 長押しで粉砕 → 次は糖化へ
-  await page.mouse.move(195, 500); await page.mouse.down(); await page.waitForTimeout(1300); await page.mouse.up();
-  await page.waitForFunction(() => __game.minigame === 'mash', null, { timeout: 4000 });
-  ok('長押し → 判定 → 糖化へ');
-
-  // 残りは口から：仕込みを終えると発酵へ、上下スクロールが解放
-  await page.evaluate(() => { const j = __game.jobs.find((j) => j.kind === 'brew'); __game.complete(j.id, 'good'); });
+  // ふだんは「仕込む！」1タップで完了 → 発酵へ、上下スクロールが解放
+  if (await page.evaluate(() => __game.minigame) === null) {
+    await page.waitForTimeout(300);
+    const b2 = await hit('job:');
+    await page.mouse.click(b2.x + 5, b2.y + 5);
+    await page.waitForTimeout(200);
+    const go = await hit('recipe:go');
+    await page.mouse.click(go.x + 10, go.y + 10);
+  } else {
+    await page.evaluate(() => { const j = __game.jobs.find((j) => j.kind === 'brew'); __game.complete(j.id, 'good'); });
+  }
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(() => __game.minigame), null);
   assert.equal(await page.evaluate(() => __game.state.tut.step), 'ferm1');
+  ok('仕込む！1タップで完了');
   const y0 = await page.evaluate(() => __game.camera.y);
   await page.mouse.move(200, 300); await page.mouse.down();
   for (let i = 1; i <= 10; i++) await page.mouse.move(200, 300 + i * 30, { steps: 1 });

@@ -189,7 +189,7 @@ export function drawSpot(g: G, r: { x: number; y: number; w: number; h: number }
 }
 
 // ---------------------------------------------------------------- パネル
-export function drawRecipe(g: G, s: GameState, hits: Hit[], pick: string[], on: { toggle: (id: string) => void; go: () => void; close: () => void }) {
+export function drawRecipe(g: G, s: GameState, hits: Hit[], pick: string[], on: { toggle: (id: string) => void; go: () => void; hops: () => void; close: () => void }) {
   const x = 18, y = 150, w = W - 36, h = 430;
   panel(g, x, y, w, h, t('recipe.title'), C.green);
   const groups: ('malt' | 'hop' | 'yeast')[] = ['malt', 'hop', 'yeast'];
@@ -218,7 +218,9 @@ export function drawRecipe(g: G, s: GameState, hits: Hit[], pick: string[], on: 
   const st = judgeStyle(pick);
   const known = st !== 'unnamed' && s.found.includes(st);
   plain(g, known ? t('recipe.guess', { name: t(`style.${st}` as StringKey) }) : t('recipe.unknown'), W / 2, y + h - 104, 16, INK, 'center', 900);
-  button(g, hits, 'recipe:go', x + 40, y + h - 80, w - 80, 54, t('recipe.go'), C.red, on.go);
+  // ふだんはタップ1回で仕込み完了。ホップのタイミングゲームは任意（うまいと品質アップ）
+  button(g, hits, 'recipe:go', x + 24, y + h - 80, (w - 60) * 0.58, 54, t('recipe.go'), C.red, on.go);
+  button(g, hits, 'recipe:hops', x + 36 + (w - 60) * 0.58, y + h - 80, (w - 60) * 0.42, 54, t('recipe.hops'), C.green, on.hops, true, 15);
   button(g, hits, 'recipe:close', x + w - 60, y + 6, 50, 36, '×', C.steelD, on.close, true, 20);
 }
 
