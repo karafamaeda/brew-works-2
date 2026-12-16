@@ -1598,7 +1598,8 @@ function renderStaff(){
  $('list').innerHTML=ico(`<div class="it"><div class="ic">🤝</div><div class="tx"><b>${L('おまかせ配置','Auto-assign')}</b>${L('止まっている工程を優先して割り振る','Fills stalled jobs first')}</div><button class="buy" id="st_auto" ${S.staff.length?'':'disabled'}>${L('配置','Assign')}</button></div>`+itemHTML(us[0])
   +(S.staff.length?`<div class="hd">${L('役割','Jobs')} · ${L('未配置','Unassigned')} ${free}</div>`+avail.map(r=>{const ss=S.staff.filter(s=>s.role===r);
    return `<div class="it"><div class="ic">${ROLES[r].ic}</div><div class="tx"><b>${N(ROLES[r].n)}</b>${ss.map(s=>`<span class="chip">${TRAITS[s.tr][0]}${s.tr2?TRAITS[s.tr2][0]:''} ${N(NAMES[s.n])} Lv${sLv(s)}</span>`).join('')||'—'}</div><button class="pm" data-r="${r}" data-d="-1" ${ss.length?'':'disabled'}>−</button><span class="cnt">${ss.length}</span><button class="pm" data-r="${r}" data-d="1" ${free?'':'disabled'}>＋</button></div>`}).join(''):'')
-  +us.slice(1).map(itemHTML).join(''));
+  +us.slice(1).filter(upVisible).map(itemHTML).join('')
+  +us.slice(1).filter(u=>!upVisible(u)).map(u=>`<div class="it" style="opacity:.55"><div class="ic">🔒</div><div class="tx"><b>${upName(u)}</b>${u.st!=null&&S.up.stage<u.st?L(N(STAGES[u.st].n)+'で解放',`Unlocks at ${N(STAGES[u.st].n)}`):L('ミッションを進めると解放','Unlocks with missions')}</div></div>`).join(''));
  $('st_auto').onclick=()=>{if(S.up.stage<2){toast(L('おまかせ配置はクラフトで解放','Auto-assign unlocks at Craft'));return}autoAssign(false);sfx.build();renderStaff()};
  $('list').querySelectorAll('.pm').forEach(b=>b.onclick=()=>{const r=b.dataset.r;if(b.dataset.d==='1'){const s=S.staff.find(x=>!x.role);if(s)s.role=r}else{const s=S.staff.slice().reverse().find(x=>x.role===r);if(s){s.role=null;const i=S.staff.indexOf(s);if(NPC[i]){NPC[i].carry=[];NPC[i].want=null}}}sfx.tap();renderStaff()});
  $('list').querySelectorAll('.buy[data-u]').forEach(b=>b.onclick=()=>buy(b.dataset.u));refreshBuy();
@@ -1619,7 +1620,7 @@ function renderOther(){
  <div class="set">👀 ${L('簡易表示（積み荷を省略）','Simple view (fewer stacks)')}<span class="sp"><button id="s_simple" class="${S.simple?'on':''}">${S.simple?'ON':'OFF'}</button></span></div>
  <div class="set">📊 ${L('累計売上','Total sales')}<span class="sp">🪙 ${fmt(S.totalEarn)} · 🍺 ${fmt(S.sold)}</span></div>
  <div class="set">📖 ${L('遊び方','How to play')}<span class="sp"><button id="s_help">${L('見る','Show')}</button></span></div>
- <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 03:30</div>
+ <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 03:35</div>
  <div class="set">↩️ ${L('最初から','Restart')}<span class="sp"><button id="s_rst">${L('リセット','Reset')}</button></span></div>`;
  h+=`<div class="hd">📖 ${L('ガイド','Guide')}</div>`+guideHTML();
  $('list').innerHTML=ico(h);
