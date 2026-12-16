@@ -24,6 +24,7 @@ SEC = {s['id']: s for s in D['sections']}
 UPS = {u['id']: u for u in D['upgrades']}
 MACH = {m['section']: m for m in AUT['machine']}
 WORK = B['work_sec']
+MACHINE = 99
 
 
 def up_cost(u, lv, vol=20, disc=1.0):
@@ -45,7 +46,7 @@ class Game:
         self.coins = 0.0
         self.s = 0  # index into SCALES
         self.lv = {k: 0 for k in UPS}
-        self.auto = {k: 0 for k in ('brewhouse', 'fermenter', 'kegwash', 'taproom', 'shipping', 'canning')}
+        self.auto = {k: 0 for k in ('brewhouse', 'fermenter', 'kegwash', 'taproom', 'shipping', 'canning', 'shop2', 'shop3')}
         self.staff = 0
         self.built = {k for k, v in SEC.items() if v['scale'] == 1}
         self.ing = {k for k, v in ING.items() if v['cost'] == 0}
@@ -74,7 +75,7 @@ class Game:
             self.s = min(start, len(SCALES) - 1)
             for k in D['second_brewery']['carry_machines']:
                 if k in self.auto:
-                    self.auto[k] = 2
+                    self.auto[k] = MACHINE
             self.built |= {k for k, v in SEC.items() if v['scale'] <= self.s + 1 and v['build'] <= 3e5}
 
     # ---------- いまの状態から1秒あたりの数字を出す ----------
@@ -90,17 +91,25 @@ class Game:
         fs.sort(key=lambda s: -s['price'])
         return fs[: self.sc['taps']]
 
+    # auto[区画] = 置いたスタッフの人数（1人で STAFF_COVER ぶん代わりにやる）。MACHINE なら機械化済み
+    def cover(self, sec):
+        a = self.auto.get(sec, 0)
+        if a >= MACHINE or self.easy:
+            return 1.0
+        return min(1.0, a * AUT['staff_cover'])
+
     def sec_q(self, sec, aq_id):
-        a = 1 if (self.easy and self.auto.get(sec, 0) == 0) else self.auto.get(sec, 0)
         aq = self.lv.get(aq_id, 0)
-        if a == 0:
-            return min(1.0, Q['manual_base'] + Q['manual_per_skill'] * min(1, self.p + 0.04 * self.perk['m_hand']))
-        if a == 1:
-            return min(Q['staff_cap'], Q['staff_base'] + Q['staff_per_lv'] * (aq + self.perk['m_staff']))
-        return min(Q['machine_cap'], Q['machine_base'] + Q['machine_per_lv'] * aq)
+        hand = min(1.0, Q['manual_base'] + Q['manual_per_skill'] * min(1, self.p + 0.04 * self.perk['m_hand']))
+        if self.auto.get(sec, 0) >= MACHINE:
+            return min(Q['machine_cap'], Q['machine_base'] + Q['machine_per_lv'] * aq)
+        staff = min(Q['staff_cap'], Q['staff_base'] + Q['staff_per_lv'] * (aq + self.perk['m_staff']))
+        c = self.cover(sec)
+        return c * staff + (1 - c) * hand
 
     def manual(self, sec):
-        return self.auto.get(sec, 0) == 0 and not self.easy
+        """その区画で自分がやる割合（0〜1）"""
+        return 1 - self.cover(sec)
 
     def model(self):
         sc = self.sc
@@ -110,10 +119,9 @@ class Game:
         sp = lambda uid: 1 / (1 + UPS[uid]['effect'] * self.lv[uid])
         half = 0.5 if self.batches < B['first_batches_half_time'] else 1.0
         def ms(sec):
-            a = self.auto.get(sec, 0)
-            if a == 2: return 1 / AUT['machine_speed']
-            if a == 1 or self.easy: return 1 / AUT['staff_speed']
-            return 1
+            if self.auto.get(sec, 0) >= MACHINE: return 1 / AUT['machine_speed']
+            c = self.cover(sec)
+            return 1 / (c * AUT['staff_speed'] + (1 - c))
         brew_t = B['brew_sec'] * sp('bh_speed') * half * ms('brewhouse')
         ferm_t = B['ferm_sec'] * ferm_avg * sp('fm_speed') * half * (1 - 0.06 * self.strain['swift']) * ms('fermenter')
         if 'bright' in self.built:
@@ -129,6 +137,7 @@ class Game:
         # 売る側
         shops = ('shop2' in self.built) + ('shop3' in self.built)
         seats = sc['seats'] + UPS['tr_seats']['effect'] * self.lv['tr_seats']
+        groups_one = seats * B['group_per_seat_sec'] * B['rush_avg_mult']
         groups = seats * B['group_per_seat_sec'] * B['rush_avg_mult'] * (1 + UPS['tr_ads']['effect'] * self.lv['tr_ads']) \
             * (1 + SEL['shop_extra_demand'] * shops)
         tap_L = groups * B['cups_per_group'] * B['cup_L'] * sc['unit']
@@ -152,12 +161,14 @@ class Game:
         def need(prod_L, tap_sold):
             br = prod_L / V
             w = 0.0
-            if self.manual('brewhouse'): w += br * WORK['brewhouse']
-            if self.manual('fermenter'): w += br * (WORK['fermenter'] + WORK['fill'])
-            if self.manual('kegwash'): w += br * (V / B['keg_L'] / sc['unit']) * WORK['kegwash']
-            if self.manual('taproom'):
-                w += tap_sold / (B['cups_per_group'] * B['cup_L'] * sc['unit']) * WORK['pour'] * sp('tr_speed')
-            if 'canning' in self.built and self.manual('canning'): w += br * WORK['canning']
+            w += self.manual('brewhouse') * br * WORK['brewhouse']
+            w += self.manual('fermenter') * br * (WORK['fermenter'] + WORK['fill'])
+            w += self.manual('kegwash') * br * (V / B['keg_L'] / sc['unit']) * WORK['kegwash']
+            w += self.manual('taproom') * tap_sold / (B['cups_per_group'] * B['cup_L'] * sc['unit']) * WORK['pour'] * sp('tr_speed')
+            if 'canning' in self.built: w += self.manual('canning') * br * WORK['canning']
+            for shop in ('shop2', 'shop3'):  # 新しい店は、最初は自分で注ぐ（スタッフを置くと楽になる）
+                if shop in self.built:
+                    w += self.manual(shop) * groups_one * SEL['shop_extra_demand'] * WORK['pour'] * sp('tr_speed')
             if 'barrel' in self.built: w += WORK['barrel'] / 60  # 樽の引き上げは1分に1回ほど
             w += 1 / SEL['special_every_sec'] * WORK['ship']
             return w
@@ -165,7 +176,8 @@ class Game:
         w = need(prod, tap_sold)
         k = min(1.0, B['attention'] / w) if w > 0 else 1.0
         prod *= k
-        tap_sold = min(prod, tap_L * k if self.manual('taproom') else tap_L)
+        mt = self.manual('taproom')
+        tap_sold = min(prod, tap_L * (mt * k + 1 - mt))
 
         # 品質
         q = (self.sec_q('brewhouse', 'bh_aq') + self.sec_q('fermenter', 'fm_aq') + self.sec_q('kegwash', 'kw_aq')) / 3
@@ -176,7 +188,7 @@ class Game:
 
         price = B['cup_coin'] * (sum(s['price'] for s in tap) / len(tap)) * (1 + B['tap_variety_bonus'] * (len(tap) - 1))
         price *= smult * (1 + UPS['tr_price']['effect'] * self.lv['tr_price']) * (1 + 0.05 * self.perk['m_brand'])
-        combo = 1 + B['pour_combo_bonus'] * (self.p if self.manual('taproom') else 0)
+        combo = 1 + B['pour_combo_bonus'] * self.p * self.manual('taproom')
         cups = 1 / B['cup_L']
         inc_tap = tap_sold * cups * price * combo
         left = prod - tap_sold
@@ -197,17 +209,17 @@ class Game:
                 continue
             if u['id'] == 'fm_tanks' and 2 + self.lv['fm_tanks'] >= sc['tanks_max']:
                 continue
-            if u['kind'] == 'autoq' and not self.easy and self.auto[u['section']] == 0:
+            if u['kind'] == 'autoq' and self.cover(u['section']) == 0:
                 continue
             out.append(('up', u['id'], up_cost(u, self.lv[u['id']], sc['vol'], 1)))
         for sec in self.auto:
-            if sec not in self.built or self.easy and self.auto[sec] == 0 and sec not in MACH:
+            if sec not in self.built:
                 continue
             a = self.auto[sec]
-            if a == 0 and not self.easy and self.s + 1 >= AUT['staff_from_scale'].get(sec, AUT['staff_from_scale']['default']) \
+            if self.cover(sec) < 1 and not self.easy and self.s + 1 >= AUT['staff_from_scale'].get(sec, AUT['staff_from_scale']['default']) \
                     and self.staff < sc['staff_max']:
-                out.append(('staff', sec, AUT['staff_hire_base'] * AUT['staff_hire_growth'] ** self.staff))
-            if a < 2 and sec in MACH and MACH[sec]['scale'] <= self.s + 1:
+                out.append(('staff', sec, AUT['staff_hire_base'] * AUT['staff_hire_growth'] ** self.staff * (sc['vol'] / 20) ** 0.8))
+            if a < MACHINE and sec in MACH and MACH[sec]['scale'] <= self.s + 1:
                 out.append(('machine', sec, MACH[sec]['cost'] * self.disc()))
         return out
 
@@ -216,13 +228,13 @@ class Game:
         if kind == 'up':
             self.lv[key] += d
         elif kind == 'staff':
-            self.auto[key] = 1 if on else 0
+            self.auto[key] += d
             self.staff += d
         elif kind == 'machine':
             if on:
-                self._prev = self.auto[key]; self.auto[key] = 2
+                self._prev = self.auto[key]; self.auto[key] = MACHINE; self.staff -= self._prev
             else:
-                self.auto[key] = self._prev
+                self.auto[key] = self._prev; self.staff += self._prev
 
     def scale_ready(self):
         if self.s + 1 >= len(SCALES):
@@ -257,13 +269,16 @@ class Game:
         if nxt and self.scale_ready():
             reserve = nxt['cost'] * disc
         base = self.model()
-        need_q = nxt and nxt['need'].get('star4', 0) > self.star4 and base['q'] < Q['star4_count_cut']
+        need_q = nxt and base['q'] < Q['star4_count_cut'] and (nxt['need'].get('star4', 0) > self.star4
+                                                             or nxt['need'].get('contest', 0) > self.contest_wins)
         best, best_v = None, 0.0
         for kind, key, cost in self.candidates():
             self.apply(kind, key, True)
             m = self.model()
             self.apply(kind, key, False)
-            gain = (m['q'] - base['q']) * 1e9 if need_q else (m['inc'] - base['inc'])
+            # 人は稼ぎだけでなく「楽になる」ことにもお金を払う（手作業が減ると気持ちいい）
+            gain = (m['q'] - base['q']) * 1e9 if need_q else \
+                (m['inc'] - base['inc']) + max(0.0, base['busy'] - m['busy']) * base['inc'] * AUT['comfort_value']
             v = gain / cost
             if v > best_v:
                 best, best_v = (kind, key, cost), v
@@ -353,7 +368,7 @@ class Game:
                 print(f"  {self.t/3600:5.1f}h 規模{self.s+1} コイン{fmt(self.coins):>8} 収入{fmt(m['inc']*60):>8}/分 "
                       f"★{star_of(m['q'])}(q{m['q']:.2f}) スタイル{len(self.found):2d} 忙しさ{m['busy']*100:4.0f}% "
                       f"店{self.lv['tr_seats']:2d} タンク{min(self.sc['tanks_max'], 2+self.lv['fm_tanks'])} "
-                      f"自動{''.join(str(v) for v in self.auto.values())} メダル{self.medals}")
+                      f"自動{''.join('M' if v >= MACHINE else str(v) for v in self.auto.values())} メダル{self.medals}")
             if '全部（全スタイル・全区画）' in self.marks and self.t > self.marks['全部（全スタイル・全区画）'] + 60:
                 break
         return self

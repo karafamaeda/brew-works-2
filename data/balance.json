@@ -41,14 +41,14 @@
   "scales": [
     { "lv": 1, "id": "home",     "name": "自家醸造",     "vol": 20,    "unit": 1,   "tanks_max": 2,  "seats": 6,  "taps": 2, "staff_max": 0,  "kegs": 6,
       "cost": 0, "need": {} },
-    { "lv": 2, "id": "nano",     "name": "ナノ",         "vol": 200,   "unit": 5,   "tanks_max": 4,  "seats": 10, "taps": 3, "staff_max": 3,  "kegs": 30,
+    { "lv": 2, "id": "nano",     "name": "ナノ",         "vol": 200,   "unit": 5,   "tanks_max": 4,  "seats": 10, "taps": 3, "staff_max": 4,  "kegs": 30,
       "cost": 1.4e+06, "need": { "styles": 2 } },
-    { "lv": 3, "id": "craft",    "name": "クラフト",     "vol": 1000,  "unit": 25,  "tanks_max": 6,  "seats": 16, "taps": 4, "staff_max": 5,  "kegs": 150,
-      "cost": 1.3e+08, "need": { "styles": 5, "star4": 5 } },
-    { "lv": 4, "id": "regional", "name": "リージョナル", "vol": 5000,  "unit": 125, "tanks_max": 10, "seats": 24, "taps": 5, "staff_max": 9,  "kegs": 750,
-      "cost": 1.4e+10, "need": { "styles": 9, "specials": 10 } },
-    { "lv": 5, "id": "mega",     "name": "大規模",       "vol": 20000, "unit": 500, "tanks_max": 12, "seats": 34, "taps": 6, "staff_max": 14, "kegs": 3000,
-      "cost": 9.6e+11, "need": { "styles": 14, "contest": 1 } }
+    { "lv": 3, "id": "craft",    "name": "クラフト",     "vol": 1000,  "unit": 25,  "tanks_max": 6,  "seats": 16, "taps": 4, "staff_max": 6,  "kegs": 150,
+      "cost": 1.4e+08, "need": { "styles": 5, "star4": 5 } },
+    { "lv": 4, "id": "regional", "name": "リージョナル", "vol": 5000,  "unit": 125, "tanks_max": 10, "seats": 24, "taps": 5, "staff_max": 8,  "kegs": 750,
+      "cost": 1.1e+10, "need": { "styles": 9, "specials": 10 } },
+    { "lv": 5, "id": "mega",     "name": "大規模",       "vol": 20000, "unit": 500, "tanks_max": 12, "seats": 34, "taps": 6, "staff_max": 12, "kegs": 3000,
+      "cost": 7.9e+11, "need": { "styles": 14, "contest": 1 } }
   ],
 
   "ingredients": [
@@ -77,7 +77,7 @@
     { "id": "lacto",        "group": "yeast", "name": "乳酸菌",              "scale": 4, "cost": 4.0e9 },
     { "id": "vanilla",      "group": "adj",   "name": "バニラ",              "scale": 4, "cost": 6.0e9 },
     { "id": "fruit",        "group": "adj",   "name": "フルーツ",            "scale": 4, "cost": 9.0e9 },
-    { "id": "aged_hop",     "group": "hop",   "name": "エイジドホップ",      "scale": 5, "cost": 2.8e+12 },
+    { "id": "aged_hop",     "group": "hop",   "name": "エイジドホップ",      "scale": 5, "cost": 2.7e+12 },
     { "id": "wild_yeast",   "group": "yeast", "name": "ワイルド酵母（ブレット）", "scale": 5, "cost": 5.3e+12 },
     { "id": "fresh_hop",    "group": "hop",   "name": "フレッシュホップ（収穫期だけ）", "scale": 1, "cost": 0, "event": true }
   ],
@@ -133,7 +133,7 @@
     { "id": "ec",          "name": "自社EC",             "scale": 4, "build": 1.0e9 },
     { "id": "shop3",       "name": "3号店",              "scale": 5, "build": 1.4e+12 },
     { "id": "oem",         "name": "OEM（大量）",        "scale": 5, "build": 2.1e+12 },
-    { "id": "overseas",    "name": "海外へ",             "scale": 5, "build": 4.2e+12 }
+    { "id": "overseas",    "name": "海外へ",             "scale": 5, "build": 4.1e+12 }
   ],
 
   "selling": {
@@ -157,20 +157,23 @@
   },
 
   "automation": {
-    "_steps": "0=手作業 1=スタッフ 2=機械",
+    "_steps": "区画ごとにスタッフを1人置くと、その区画の作業の staff_cover（約1/3）を代わりにやる。3人で全部。機械にすると全部・速い",
     "staff_hire_base": 2.0e4,
-    "staff_hire_growth": 1.6,
+    "staff_hire_growth": 1.8,
+    "_staff_note": "雇う値段 = staff_hire_base × staff_hire_growth^(雇った人数) × (仕込み量/20)^0.8（大きい醸造所ほど人件費が高い）",
     "staff_from_scale": { "kegwash": 2, "default": 2 },
     "machine": [
-      { "section": "kegwash",   "name": "半自動ケグワッシャー → 全自動洗浄ライン", "scale": 3, "cost": 5.0e6 },
-      { "section": "brewhouse", "name": "自動ブリューハウス",                     "scale": 3, "cost": 1.2e7 },
-      { "section": "fermenter", "name": "ドライホップ装置・自動おりびき・自動ガス", "scale": 3, "cost": 2.0e7 },
-      { "section": "shipping",  "name": "自動出荷（フォークリフト）",             "scale": 4, "cost": 8.0e8 },
-      { "section": "canning",   "name": "全自動缶ライン",                         "scale": 4, "cost": 1.0e9 }
+      { "section": "kegwash",   "name": "半自動ケグワッシャー → 全自動洗浄ライン", "scale": 3, "cost": 6.0e7 },
+      { "section": "brewhouse", "name": "自動ブリューハウス",                     "scale": 3, "cost": 2.5e8 },
+      { "section": "fermenter", "name": "ドライホップ装置・自動おりびき・自動ガス", "scale": 4, "cost": 6.0e8 },
+      { "section": "shipping",  "name": "自動出荷（フォークリフト）",             "scale": 4, "cost": 3.0e10 },
+      { "section": "canning",   "name": "全自動缶ライン",                         "scale": 4, "cost": 6.0e10 }
     ],
     "machine_sections_staff_only": ["taproom"],
     "machine_speed": 1.25,
-    "staff_speed": 0.85
+    "staff_speed": 0.85,
+    "staff_cover": 0.34,
+    "comfort_value": 0.3
   },
 
   "upgrades": [
