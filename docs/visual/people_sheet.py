@@ -47,7 +47,7 @@ t(780, 290, 'VIP', 14, 900); t(780, 306, '上着・ネクタイ・金のピン',
 # ---- 2. 表情 ----
 t(28, 352, '② 表情（目と口だけで変える）', 16, 900, 'start')
 rect(20, 362, W-40, 170, 'rgba(255,255,255,.35)', 14, False)
-faces = [('normal', 'ふつう'), ('think', '考え中（ビギナー）'), ('wait', 'まだ？（待ちゲージ少）'), ('happy', '大正解！'), ('wow', 'おどろき（新発見）'), ('sad', 'うーん…（ハズレ）')]
+faces = [('normal', 'ふつう'), ('think', '考え中（ビギナー）'), ('wait', 'まだ？（待ちゲージ少）'), ('happy', '大正解！'), ('wow', 'おどろき（新発見）'), ('sad', 'うーん…（待ちきれず帰る）')]
 for i, (f, lab) in enumerate(faces):
     x = 95+i*140
     P(x, 495, '#f29fb5', 'long', top='hoodie', face=f, s=1.35)
@@ -65,7 +65,7 @@ staff = [
     (450, dict(shirt=C['red'], hair='pony', apron=NAVY, boots=C['cream'], prop='can', can=C['blue']), '缶詰め', '缶を持つ'),
     (570, dict(shirt=C['cream'], hair='curly', apron=C['ink'], apron_kind='waist', towel=True, prop='pint', pants='#6b7480'), '店（注ぐ）', '腰の黒エプロン・タオル'),
     (690, dict(shirt=C['blue'], hair='long', top='vest', gloves='yel', prop='box'), '出荷', '反射ベスト・段ボール'),
-    (810, dict(shirt='#7a5230', hair='bun', apron=C['woodS'], prop='clip', face='happy'), '醸造長（案）', '案内役の顔アイコン用'),
+    (810, dict(shirt='#7a5230', hair='bun', apron=C['woodS'], prop='clip', face='happy'), '醸造長', '案内役の顔アイコン用'),
 ]
 for x, d, lab, sub in staff:
     sh = d.pop('shirt'); hr = d.pop('hair')
