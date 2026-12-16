@@ -1,27 +1,29 @@
-// 7. 注ぐ：長押しでグラスに注ぐ。泡3：ビール7、泡のてっぺんがフチに来るように離す。
-// 離したあとも泡が少しだけ盛り上がるので、ほんの少し手前で離すのがコツ。
+// 7. 注ぐ：長押しでビールを注ぎ、ビールが「泡の線」に来たら離す。離すと泡が立ってフチまで上がる。
+// 泡の量はビールの種類で3段階（チュートリアル PR 7 と同じ決まり）：たっぷり2〜3割（ラガー・小麦系）／指1本（多くのエール）／うすく（強いビール・サワー）。
 import { C, INK, box, floorShadow, line, shape, text, plain, bubble, circle, clamp, rand, lerp, type G } from '../draw';
 import { loop, buzz, sfx, type Loop } from '../sfx';
 import type { Ctx, Grade, MiniGame } from '../types';
 
 // ---- 調整値 ----
 const RATE_MIN = 0.36, RATE_MAX = 0.5;  // 1秒でグラスの何割
-const RISE = 0.05;      // 離したあとに泡が盛り上がる量
 const PERFECT: [number, number] = [0.97, 1.03];
 const GOOD: [number, number] = [0.88, 1.07];
-const FOAM = 0.3;
+const FOAM = { lots: 0.25, finger: 0.1, thin: 0.03 } as const; // 泡の割合（グラスの高さに対して）
+const FOAM_NAME = { lots: '泡たっぷり', finger: '泡は指1本', thin: '泡はうすく' } as const;
 
 export function judgePour(top: number): Grade {
   if (top >= PERFECT[0] && top <= PERFECT[1]) return 'perfect';
   return top >= GOOD[0] && top <= GOOD[1] ? 'good' : 'miss';
 }
 
-type Glass = { name: string; top: number; bot: number; h: number; beer: string; order: string };
+type Glass = { name: string; top: number; bot: number; h: number; beer: string; order: string; foam: keyof typeof FOAM };
 const GLASSES: Glass[] = [
-  { name: 'パイント', top: 58, bot: 44, h: 170, beer: C.beer, order: 'ペールエールください' },
-  { name: 'チューリップ', top: 48, bot: 34, h: 150, beer: '#c9562a', order: 'アンバーひとつ！' },
-  { name: 'ジョッキ', top: 54, bot: 54, h: 150, beer: '#f5c84a', order: 'ピルスナー！' },
-  { name: 'パイント', top: 58, bot: 44, h: 170, beer: C.stout, order: 'スタウトを' },
+  { name: 'ジョッキ', top: 54, bot: 54, h: 150, beer: '#f5c84a', order: 'ピルスナー！', foam: 'lots' },
+  { name: 'ヴァイツェングラス', top: 46, bot: 34, h: 190, beer: '#f2c76a', order: 'ヴァイツェンを', foam: 'lots' },
+  { name: 'パイント', top: 58, bot: 44, h: 170, beer: C.beer, order: 'ペールエールください', foam: 'finger' },
+  { name: 'パイント', top: 58, bot: 44, h: 170, beer: C.stout, order: 'スタウトを', foam: 'finger' },
+  { name: 'チューリップ', top: 48, bot: 34, h: 150, beer: '#c9562a', order: 'アンバーひとつ！', foam: 'finger' },
+  { name: 'スニフター', top: 44, bot: 40, h: 110, beer: '#9a4a20', order: 'バーレイワインを', foam: 'thin' },
 ];
 
 let ctx: Ctx;
@@ -40,13 +42,13 @@ const halfW = (y: number) => lerp(gl.bot, gl.top, (GB - y) / gl.h);
 
 export const pour: MiniGame = {
   id: 'pour', name: '注ぐ', finger: '長押し', room: 'bar', floorY: 540,
-  how: ['長押しでビールを注ぐ', '泡のてっぺんがフチに来たら離す', '離したあと泡が少し盛り上がる！'],
+  how: ['長押しでビールを注ぐ', 'ビールが「泡の線」に来たら離す', '泡の量はビールの種類で変わる'],
   cards: ['k_serve_foam', 'k_serve_ratio', 'k_serve_cleanglass', 'k_serve_shape', 'k_serve_pint', 'k_serve_temp', 'k_serve_tap'],
   start(c) {
     ctx = c; gl = GLASSES[(Math.random() * GLASSES.length) | 0]; level = 0; holding = false; done = false; holdT = 0; after = 0; extra = 0; slide = 0;
     rate = rand(RATE_MIN, RATE_MAX); customer = (Math.random() * 4) | 0;
   },
-  prompt() { return done ? '…' : holding ? '泡がフチの少し手前で離す！' : '長押しで注ぐ'; },
+  prompt() { return done ? '…' : holding ? '泡の線で離す！' : `長押しで注ぐ（${FOAM_NAME[gl.foam]}）`; },
   down() { if (done) return; holding = true; snd = loop('pour'); buzz(8); },
   up() {
     if (!holding || done) return;
@@ -59,18 +61,18 @@ export const pour: MiniGame = {
       holdT += dt;
       level += rate * Math.min(1, holdT / 0.3) * dt;
       snd?.set(level);
-      if (level + extra > 1.08) { holding = false; snd?.stop(); snd = null; done = true; after = 0.001; }
+      if (level > 1.02) { holding = false; snd?.stop(); snd = null; done = true; after = 0.001; }
     }
     if (after > 0) {
       after += dt;
-      if (after < 0.45) extra = RISE * Math.sin((after / 0.45) * Math.PI / 2);
+      if (after < 0.45) extra = FOAM[gl.foam] * Math.sin((after / 0.45) * Math.PI / 2);
       if (level + extra > 1.03 && Math.random() < 0.5) {
         ctx.fx.burst(GX + (Math.random() < 0.5 ? -1 : 1) * (gl.top + 2), GB - gl.h, 1, ['#fffaf0', '#fff'], { speed: 40, dir: Math.PI / 2, spread: 0.5, size: 6, g: 500, kind: 'drop' });
       }
       if (after >= 0.5 && after - dt < 0.5) {
         const top = level + extra;
         const gr = judgePour(top);
-        const note = top > GOOD[1] ? 'あふれた！' : top < GOOD[0] ? '少ない…' : gr === 'perfect' ? '泡3：ビール7' : '';
+        const note = top > GOOD[1] ? 'あふれた！' : top < GOOD[0] ? '少ない…' : gr === 'perfect' ? FOAM_NAME[gl.foam] + '、ぴったり' : '';
         if (gr !== 'miss') { setTimeout(() => sfx.clink(), 450); ctx.fx.burst(GX, GB - gl.h - 10, 12, ['#fff', C.yel], { kind: 'star', speed: 200, size: 8, g: 200 }); }
         ctx.finish(gr, note, { x: 195, y: 180 });
       }
@@ -103,7 +105,7 @@ export const pour: MiniGame = {
     g.save(); g.beginPath(); glassPath(g, 5); g.clip();
     const total = level + extra;
     const topY = GB - total * gl.h;
-    const foamH = Math.min(total, FOAM * total + 0.02) * gl.h;
+    const foamH = Math.min(total, extra + 0.015) * gl.h;
     g.fillStyle = gl.beer; g.fillRect(GX - 80, topY + foamH, 160, 400);
     for (let i = 0; i < 6; i++) circle(g, GX - 30 + i * 12, GB - ((t * 80 + i * 37) % Math.max(1, total * gl.h - foamH)) - 8, 2, '#fff7', 0);
     g.fillStyle = '#fffaf0'; g.fillRect(GX - 80, topY, 160, foamH + 1);
@@ -122,12 +124,12 @@ export const pour: MiniGame = {
     g.beginPath(); glassPath(g); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
     line(g, [GX - gl.top + 14, GB - gl.h + 16, GX - gl.bot + 12, GB - 20], 5, '#ffffffaa');
     g.restore();
-    // ガイド（フチとビール7の線）
+    // ガイド：フチと泡の線
     if (!done || after < 0.6) {
-      const rimY = GB - gl.h, beerY = GB - gl.h * 0.7;
-      plain(g, 'フチ ▶', GX - gl.top - 10, rimY, 13, '#fff', 'right', 900);
-      g.setLineDash([6, 6]); line(g, [GX - gl.top - 60, beerY, GX - halfW(beerY) - 4, beerY], 2, '#ffffff88'); g.setLineDash([]);
-      plain(g, 'ビール7', GX - gl.top - 10, beerY - 12, 11, '#ffffffaa', 'right', 900);
+      const rimY = GB - gl.h, fy = GB - gl.h * (1 - FOAM[gl.foam]);
+      plain(g, 'フチ ▶', GX - gl.top - 10, rimY, 13, '#ffffffaa', 'right', 900);
+      g.setLineDash([7, 5]); line(g, [GX - halfW(fy) - 30, fy, GX + halfW(fy) + 4, fy], 3, C.yel); g.setLineDash([]);
+      plain(g, '泡の線 ▶', GX - gl.top - 10, fy + (gl.foam === 'thin' ? 14 : 0), 14, C.yel, 'right', 900);
     }
     // 注文の吹き出し
     bubble(g, gl.order, 300, 322, t * 0.5, '#fff');
