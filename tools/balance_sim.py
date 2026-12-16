@@ -158,7 +158,7 @@ class Game:
             if self.manual('taproom'):
                 w += tap_sold / (B['cups_per_group'] * B['cup_L'] * sc['unit']) * WORK['pour'] * sp('tr_speed')
             if 'canning' in self.built and self.manual('canning'): w += br * WORK['canning']
-            if 'barrel' in self.built: w += br * 0.2 * WORK['barrel']
+            if 'barrel' in self.built: w += WORK['barrel'] / 60  # 樽の引き上げは1分に1回ほど
             w += 1 / SEL['special_every_sec'] * WORK['ship']
             return w
         tap_sold = min(prod, tap_L)
