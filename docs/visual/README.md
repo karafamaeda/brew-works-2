@@ -49,3 +49,7 @@
 
 ### 特注納品の4コマ
 ![特注納品](delivery.png)
+
+## お客さんとスタッフ
+![お客さんとスタッフ](people.png)
+部品は `people.py`、一覧は `people_sheet.py` → `people.png`。セリフは [docs/design/people.md](../design/people.md)。
