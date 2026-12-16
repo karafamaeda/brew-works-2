@@ -1619,6 +1619,7 @@ function renderOther(){
  <div class="set">👀 ${L('簡易表示（積み荷を省略）','Simple view (fewer stacks)')}<span class="sp"><button id="s_simple" class="${S.simple?'on':''}">${S.simple?'ON':'OFF'}</button></span></div>
  <div class="set">📊 ${L('累計売上','Total sales')}<span class="sp">🪙 ${fmt(S.totalEarn)} · 🍺 ${fmt(S.sold)}</span></div>
  <div class="set">📖 ${L('遊び方','How to play')}<span class="sp"><button id="s_help">${L('見る','Show')}</button></span></div>
+ <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 03:30</div>
  <div class="set">↩️ ${L('最初から','Restart')}<span class="sp"><button id="s_rst">${L('リセット','Reset')}</button></span></div>`;
  h+=`<div class="hd">📖 ${L('ガイド','Guide')}</div>`+guideHTML();
  $('list').innerHTML=ico(h);
@@ -1635,7 +1636,7 @@ function renderOther(){
 function refreshBuy(){$('list').querySelectorAll('.buy[data-u]').forEach(b=>{const u=UPS.find(x=>x.id===b.dataset.u);
  if(upMaxed(u)){b.innerHTML=u.id==='tanks'&&S.up.stage<4?svgI('🔒','#fff'):L('最大','MAX');b.disabled=true;b.classList.add('max')}else{const c=upCost(u),cu=curOf(u);b.innerHTML=svgI(CUR[cu],'#fff')+' '+fmtCur(cu,c);b.disabled=bal(cu)<c}})}
 function buy(id){
- const u=UPS.find(x=>x.id===id);if(upMaxed(u)||!upVisible(u))return;const c=upCost(u),cu=curOf(u);if(bal(cu)<c)return;
+ const u=UPS.find(x=>x.id===id);if(!u){toast('?? '+id);return}if(upMaxed(u)){toast(L('もう最大です','Already maxed'));return}if(!upVisible(u)){toast(L('まだ買えません（ミッションやステージで解放）','Not unlocked yet'));return}const c=upCost(u),cu=curOf(u);if(bal(cu)<c){toast(L('お金が足りません','Not enough'));return}
  if(cu==='coin')S.coins-=c;else S[CURK[cu]]-=c;S.up[id]++;audio();
  if(id==='tanks'){R.tanks.push({st:'idle',t:0,rec:'pale',need:{}});S.tankRec.push(S.tankRec[0]||'pale');if(S.tankStrain&&S.tankStrain[0])S.tankStrain[R.tanks.length-1]=S.tankStrain[0];TANKDROP['tank'+(R.tanks.length-1)]={t:0};sfx.whoosh();banner('🛢️ '+R.tanks.length+L('基目のタンク！',' tanks!'),L('生産力 ×','Output ×')+R.tanks.length);$('sh_up').classList.remove('on')}
  else if(id==='stage'){const m=(MISS_ST[S.up.stage-1]||[])[S.mission];if(m&&m[0]==='stage'){const r=missionReward(m);addCoins(r,P.x,P.y-60,6);floatText(P.x,P.y-100,'🎯 +'+fmt(r),'#fff',20,1.4)}stageUp()}
