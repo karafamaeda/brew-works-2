@@ -116,6 +116,10 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 .hp b{display:block;font-size:15px;color:#2b2420}.hp svg.i{width:34px;height:34px}
 #ad{position:fixed;inset:0;z-index:30;background:#1d1a17;color:#fff;display:none;align-items:center;justify-content:center;text-align:center;font-weight:800}
 #ad.on{display:flex}
+#talk{position:absolute;top:6px;left:6px;right:6px;z-index:6;display:none;align-items:center;gap:8px;background:#fffaf0;border:3px solid #3a2e25;border-radius:14px;padding:8px 10px;box-shadow:0 4px 0 #3a2e25;font-size:14px;font-weight:800;color:#3a2e25;cursor:pointer}
+#talk.on{display:flex;animation:tk .25s ease-out}#talk i{flex:none;width:38px;height:38px;border-radius:50%;background:#f2c9a0 radial-gradient(circle at 35% 45%,#3a2e25 2.5px,transparent 3px),#f2c9a0;border:3px solid #3a2e25;box-shadow:inset 0 9px 0 #5a3a24}
+#talk span{flex:1;line-height:1.4}#talk em{font-style:normal;font-size:11px;color:#b0a090}
+@keyframes tk{0%{transform:translateY(-12px);opacity:0}100%{transform:none;opacity:1}}
 #pins{position:absolute;top:8px;left:8px;right:84px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}#pins .pn{background:#2b2420;color:#fff;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:800;display:flex;align-items:center;gap:4px;border:2px solid #3a2e25}#pins .pn.g{background:#ffd23f;color:#3a2e25}#pins .pn.t{background:#fffaf2;color:#3a2e25}#pins .pn svg{width:13px;height:13px}
 #combo{position:absolute;top:8px;right:8px;z-index:3;background:#fffaf2;border:2.5px solid #3a2e25;border-radius:12px;padding:3px 9px;font-weight:900;font-size:10px;display:none;pointer-events:none;text-align:center;line-height:1.1}
 #combo b{display:block;font-size:19px;color:#ff9f1c;-webkit-text-stroke:1px #3a2e25;paint-order:stroke fill}
@@ -142,7 +146,7 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
     <div class="row"><div id="coins"><span class="cn"></span><span id="cv_coins">0</span></div><span id="rate"></span><span id="save">💾</span><span id="stg"></span></div>
     <div id="flow"></div>
   </div>
-  <div id="stage"><canvas id="cv"></canvas><div id="combo"></div><div id="pins"></div></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="combo"></div><div id="pins"></div><div id="talk"><i></i><span></span><em>▶</em></div></div>
   <div id="mbox"><div id="mission"><span id="m_ic">🎯</span><span id="m_tx"></span><span class="rw" id="m_rw"></span></div></div>
   <div id="bar">
     <button class="bb" id="b_up">⬆️<span class="badge" id="bd_up"></span></button>
@@ -408,7 +412,7 @@ let hadSave=false;
 function load(){
  freshS();freshR();
  try{const d=JSON.parse(localStorage.getItem('brewworks_v2')||'null');
-  if(d&&d.S&&d.R){const def=S.up;Object.assign(S,d.S);S.up=Object.assign(def,d.S.up||{});Object.assign(R,d.R);lang=S.lang||lang;hadSave=true;if(S.farm){S.rep=(S.rep||0)+S.farm;S.farm=0}return}
+  if(d&&d.S&&d.R){const def=S.up;Object.assign(S,d.S);S.up=Object.assign(def,d.S.up||{});Object.assign(R,d.R);lang=S.lang||lang;hadSave=true;if(S.tg==null)S.tg=S.tut>=4?99:0;if(S.farm){S.rep=(S.rep||0)+S.farm;S.farm=0}return}
   const o=JSON.parse(localStorage.getItem('brewworks_v1')||'null'); // 旧版から引き継ぎ
   if(o&&o.S){S.coins=o.S.coins||0;['carry','speed','fridge','brew','price','ads','multi','scap','sspd'].forEach(k=>{if(o.S.up&&o.S.up[k])S.up[k]=o.S.up[k]});
    if(o.S.up&&o.S.up.tanks>1){S.up.tanks=Math.min(2,o.S.up.tanks);for(let i=1;i<S.up.tanks;i++){R.tanks.push({st:'idle',t:0,rec:'pale',need:{}});S.tankRec.push('pale')}}
@@ -610,6 +614,21 @@ function banner(a,b){if(SIM)return;const e=$('banner');e.innerHTML='<b>'+ico(esc
 function goldFlash(strong){if(SIM)return;const e=$('flash');e.style.background=strong?'#ffd23f':'#fff3c0';e.classList.remove('on');void e.offsetWidth;e.classList.add('on');setTimeout(()=>e.style.background='',1000)}
 function coinRain(n){if(SIM)return;for(let i=0;i<n&&flyers.length<140;i++){const x=VW*(.15+Math.random()*.7),y=VH*(.3+Math.random()*.35);flyers.push({x,y,t:-i*.035,sx:x,sy:y})}}
 function flash(){if(SIM)return;const e=$('flash');e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
+/* 醸造長の案内（最初の5分）。画面の上に出る。タップですぐ次へ、放っておくと3.6秒で次へ */
+let talkQ=[],talkTO=0;
+function talk(lines){if(SIM)return;talkQ=[...lines];nextTalk()} // 新しい案内が来たら古いのは飛ばす（サクサク）
+function nextTalk(){clearTimeout(talkTO);const e=$('talk');const l=talkQ.shift();if(!l){e.classList.remove('on');return}e.querySelector('span').innerHTML=ico(esc(l));e.classList.remove('on');void e.offsetWidth;e.classList.add('on');talkTO=setTimeout(nextTalk,3600)}
+const TALK=[
+ [['やあ、ようこそ！ ここがきみの醸造所だよ。','Welcome! This is your brewery.'],['画面をなぞると歩けるよ。止まると近くの物を持つんだ。','Drag to walk. Stop to pick things up.'],['まずは棚のモルトを ⚙ミルへ運ぼう！ 光ってる所へね。','First, bring malt from the shelf to ⚙ the mill!']],
+ [['いいね！ 粉にして、お湯で甘い麦汁になるよ。','Nice! It gets milled and mashed into sweet wort.'],['次はホップを 🔥ケトルへ！','Next, hops to 🔥 the kettle!']],
+ [['煮たら冷却は自動。らくちん〜。','Cooling is automatic. Easy.'],['冷えたら 🧫酵母をタンクへ入れてね。','Then pitch 🧫 yeast into the tank.']],
+ [['あとは酵母におまかせ。発酵中だよ。','Now the yeast does the work.'],['できた樽を 🧊冷蔵庫へ運ぼう！','Carry the finished keg to 🧊 the cooler!']],
+ [['やったー！ はじめてのビール！','Yay! Your first beer!'],['カウンターの横に立つと、どんどん売れるよ。','Stand by the bar to sell faster.']],
+ [['お金がたまってきたね！','Coins are piling up!'],['下の緑のミッションをタップすると、次にやることが分かるよ。','Tap the green mission bar to see what to do next.']],
+ [['その調子！ 強化するほど速く・大きくなるよ。','Keep it up! Upgrades make everything faster.'],['ケトルが煮えてる時にそばに立つと、ホップのゲームができるよ。やりたい時だけでOK！','Stand by a boiling kettle for the hop game. Only if you feel like it!'],['出荷ドックを建てると「特注」が来る。いちばん気持ちいいやつだよ〜！','Build the dock for special orders. The best part!']]];
+function guideTick(){if(SIM||S.tg==null&&(S.tg=0,false))return;const g=S.tg;if(g>=TALK.length)return;
+ const ok=[true,S.tut>=1,S.tut>=2,S.tut>=3,S.tut>=4,(S.sold||0)>=20,(S.mission||0)>=1][g];
+ if(ok){S.tg=g+1;talk(TALK[g].map(N))}}
 let toastT=0;function toast(s){if(SIM)return;const e=$('toast');e.innerHTML=ico(esc(s));e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1500)}
 const w2s=(x,y)=>({x:(x-cam.x)*SC+VW/2,y:(y-cam.y)*SC+VH/2});
 function foam(x,y,n=18,col='#fff'){if(SIM)return;for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*120,vy:-60-Math.random()*140,l:1+Math.random()*.6,r:3+Math.random()*5,c:col})}
@@ -1378,6 +1397,7 @@ function hud(){drawPins();
  if($('sh_up').classList.contains('on')){TABS.forEach(([k])=>{const e=$('tb_'+k);if(e){e.textContent=per[k]||'';e.classList.toggle('on',!!per[k])}});refreshBuy()}
 }
 function checkMission(){const m=curMiss();if(!m||S.tut<4)return;if(mVal(m[0])>=m[1]){const r=missionReward(m);addCoins(r,P.x,P.y-60,6);S.mission++;confetti();sfx.build();floatText(P.x,P.y-100,'🎯 +'+fmt(r),'#fff',20,1.4)}}
+{const t=$('talk');for(const ev of ['pointerdown','touchstart','mousedown'])t.addEventListener(ev,e=>e.stopPropagation());t.onclick=e=>{e.stopPropagation();sfx.tap();nextTalk()}}
 $('mission').onclick=()=>{audio();if(S.tut<4)return;const m=curMiss();if(m&&m[0].startsWith('room_')){const rm=ROOMS[m[0].slice(5)];const v=rm.y<300?L('上','top'):rm.y<800?L('中ほど','middle'):L('下','bottom'),hz=rm.x<560?L('左','left'):rm.x<1120?L('真ん中','center'):L('右','right');toast('📍 '+L(`マップの${hz}・${v}にある「${N(rm.n)}」の黄色いマスに立ってね`,`Stand on the yellow lot of ${N(rm.n)} (${v} ${hz} of the map)`));return}if(m){const u=UPS.find(x=>x.id===m[0]);openUp(u.tab,u.id);return}const s=suggest();if(s)openUp(s[0].tab,s[0].id)};
 
 /* ================= upgrade sheet ================= */
@@ -1632,7 +1652,7 @@ function loop(now){
  let dt=Math.min(.05,(now-last)/1000);last=now;const tt=now/1000;
  if(boostT>0)boostT-=dt;
  if(qte){qte.t+=dt;if(qte.t>qte.dur)resolveQTE(true)}
- stepPlayer(dt);stepProcess(dt);stepCustomers(dt);stepStaff(dt);
+ stepPlayer(dt);stepProcess(dt);stepCustomers(dt);stepStaff(dt);guideTick();
  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.sq?60:-20)*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
  for(const k in BOUNCE)BOUNCE[k]=Math.max(0,BOUNCE[k]-dt*1.8);for(const k in RAYS)RAYS[k]=Math.max(0,RAYS[k]-dt*.6);
  for(const k in TANKDROP){const d=TANKDROP[k];const was=d.t;d.t+=dt;if(was<.45&&d.t>=.45){sfx.land();shake(14);if(k==='all'){for(const kk of ['mill','mash','kettle','hx','fridge','rack','counter'])bounce(kk);ring(cam.x,cam.y,'#fff',260)}else{const c=cen(rectOf(k));ring(c.x,c.y+60,'#c8b89a',130);foam(c.x,c.y+60,24,'#d8ccb6');confetti()}}if(d.t>1.6)delete TANKDROP[k]}
@@ -1651,7 +1671,7 @@ function loop(now){
  requestAnimationFrame(loop);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
-shownCoins=S.coins;hud();offline();if(!S.seenHelp&&!hadSave)showHelp();requestAnimationFrame(loop);
+shownCoins=S.coins;hud();offline();if(!S.seenHelp&&!hadSave)S.seenHelp=1; /* 遊び方の画面はやめ、醸造長が上で案内する（他タブから見られる） */requestAnimationFrame(loop);
 /* ===== バランス用シミュレーター（仮想プレイヤーで高速実行） ===== */
 function simulate(hours,dt=.5){
  SIM=true;const marks=[];let t=0,trip=0,lastSt=S.up.stage,buyT=0;const end=hours*3600;S.tut=4;
