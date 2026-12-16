@@ -46,6 +46,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9e1d3;font-family:sy
 .badge.on{display:block}
 .sheet{position:fixed;inset:0;background:rgba(30,20,10,.45);display:none;z-index:10;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
+.chip.pk{display:inline-block!important;width:auto!important;flex:none;border:2px solid #3a2e25;background:#fff;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:900;color:#3a2e25}.chip.pk.on{background:#f5c542}
 .panel{background:#fffaf2;width:100%;max-width:520px;height:84%;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden}
 .ph{display:flex;align-items:center;padding:12px 12px 8px;font-weight:900;font-size:17px}
 .ph button{margin-left:auto;border:none;background:#eee3d2;border-radius:50%;width:38px;height:38px;font-size:18px;color:#5a4d3e}
@@ -161,6 +162,7 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
     <button class="bb" id="b_set">📖<span class="badge" id="bd_set"></span></button>
   </div>
 </div>
+<div class="sheet" id="sh_pilot"><div class="panel" style="height:72%"><div class="ph"><span>⚗️ <span id="pl_t"></span></span><button id="pl_x">✕</button></div><div id="pl_list" style="flex:1;overflow-y:auto;padding:8px 10px 24px"></div></div></div>
 <div class="sheet" id="sh_up"><div class="panel">
   <div class="ph"><span id="up_title"></span><button id="up_x">✕</button></div>
   <div id="tabs"></div>
@@ -481,6 +483,7 @@ const ROOMS={
  qc:{x:-520,y:1060,w:140,h:100,cost:5e5,st:1,ic:'🔬',n:['品質ラボ','QC lab'],d:['樽で試飲 → 品質+15','Taste test: +15 quality']},
  train:{x:-360,y:1060,w:140,h:100,cost:6e5,st:2,ic:'🎓',n:['研修室','Training'],d:['立つと助手に経験値','Stand: staff XP']},
  booth:{x:-200,y:1060,w:120,h:100,cost:2e5,st:1,ic:'🏆',n:['大会ブース','Contest'],d:['樽を出品','Enter a keg']},
+ pilot:{x:-520,y:1240,w:440,h:110,cost:3e4,st:0,ic:'⚗️',n:['試作醸造所','Pilot brewery'],d:['材料を組み合わせて新しいスタイルを発見','Mix ingredients to discover new styles']},
  // 右の増築エリア
  canning:{x:600,y:70,w:220,h:120,cost:8e5,st:2,ic:'🥫',n:['缶詰めライン','Canning line'],d:['樽→缶のミニゲーム','Keg-to-can minigame']},
  canrack:{x:836,y:90,w:88,h:100,cost:0,st:2,auto:1,ic:'🥫',n:['缶置き場','Can rack'],d:['できた缶','Finished cans']},
@@ -517,7 +520,7 @@ const upCost=u=>u.cur?Math.round(u.base*Math.pow(u.g,upLv(u))):u.id==='stage'?ST
 const upMaxed=u=>S.up[u.id]>=upMax(u);
 const reveal0=u=>{if(S.up.stage>0||S.prestige>0||S.up[u.id]>(u.start||0)||['carry','speed'].includes(u.id))return true; // 最初の建物では、ミッションの少し先までだけ見せる
  return MISS_ST[0].slice(0,S.mission+3).some(m=>m[0]===u.id)};
-const upVisible=u=>(!u.prev||S.up[u.prev]>0)&&(u.st==null||S.up.stage>=u.st)&&(!u.room||S.rooms[u.room])&&reveal0(u);
+const upVisible=u=>(!u.rec||u.rec==='ba')&&(!u.prev||S.up[u.prev]>0)&&(u.st==null||S.up.stage>=u.st)&&(!u.room||S.rooms[u.room])&&reveal0(u);
 const resPts=()=>Math.max(0,S.dex.length-1)+S.ach.length+Math.floor((S.ordersDone||0)/3)+S.up.stage*2;
 const resSpent=()=>Object.values(S.res||{}).reduce((a,l)=>a+l*(l+1)/2,0);
 const resFree=()=>resPts()-resSpent();
@@ -711,6 +714,33 @@ function cardsHTML(){const own=S.cards||[];S.newCards=0;const groups=[...new Set
  for(const g of groups){const cs=KCARDS.filter(c=>c[1]===g);h+=`<div class="set" style="font-weight:900;font-size:12px">${esc(g)} ${cs.filter(c=>own.includes(c[0])).length}/${cs.length}</div>`;
   h+=cs.map(c=>own.includes(c[0])?`<details class="kc"><summary>${esc(c[2])}</summary><p>${esc(c[3])}</p></details>`:`<div class="kc lock">？？？</div>`).join('')}
  return h}
+/* ===== 試作醸造所（BW2 から：材料の組み合わせでスタイル発見。仕込みとは別の場所＝左下） ===== */
+const PILOT_T=12;
+const recSet=r=>[...new Set([...Object.keys(r.mill),...Object.keys(r.kettle),...Object.keys(r.tank)])].sort().join(',');
+const pilotRecs=()=>RECIPES.filter(r=>r.id!=='pale'&&r.id!=='ba'&&r.st<=S.up.stage);
+const pilotItems=()=>{const o=new Set(['malt','hop','yeast']);for(const r of pilotRecs())for(const k of recSet(r).split(','))o.add(k);return Object.keys(ITEMS).filter(k=>o.has(k))};
+const pilotFee=()=>{const lk=pilotRecs().filter(r=>!S.up['rec_'+r.id]);if(!lk.length)return 0;return Math.max(1000,Math.round(Math.min(...lk.map(r=>r.cost*STG().cm))*.25/100)*100)};
+let pilotPick=['malt','hop','yeast'];
+function openPilot(){if(SIM)return;$('sh_pilot').classList.add('on');renderPilot()}
+function renderPilot(){const box=$('pl_list');const pl=R.pilot,busy=pl&&pl.t>0,fee=pilotFee(),left=pilotRecs().filter(r=>!S.up['rec_'+r.id]).length;
+ const zn={malt:['麦芽','Malt'],hop:['ホップ','Hops'],yeast:['酵母','Yeast'],adj:['副原料','Adjuncts']};let h='';
+ h+=`<div class="set" style="font-weight:700;font-size:12.5px;color:#6b5a48">${L('材料を選んで試作。ぴったり合うとスタイルを発見して、本番の仕込みで作れるようになる。','Pick ingredients and brew a test. The right mix discovers a style you can then brew for real.')}</div>`;
+ for(const z of ['malt','hop','yeast','adj']){const its=pilotItems().filter(k=>ITEMS[k].z===z);if(!its.length)continue;
+  h+=`<div class="hd">${N(zn[z])}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">`+its.map(k=>`<button class="chip pk${pilotPick.includes(k)?' on':''}" data-pk="${k}" ${busy?'disabled':''}>${N(ITEMS[k].sn)}</button>`).join('')+`</div>`}
+ if(pl&&pl.msg)h+=`<div class="it big"><div class="tx"><b>${esc(pl.msg)}</b></div></div>`;
+ h+=`<div class="set">${L('まだ見つけていないスタイル（この規模）','Styles left to find (this scale)')}：<b>${left}</b></div>`;
+ h+=`<button class="buy" id="pl_go" style="width:100%;height:50px;font-size:16px" ${busy||!left||S.coins<fee?'disabled':''}>${busy?L('試作中… ','Brewing… ')+Math.ceil(pl.t)+'s':(L('試作する ','Brew a test ')+'🪙'+fmt(fee))}</button>`;
+ box.innerHTML=ico(h);
+ box.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const k=b.dataset.pk;pilotPick=pilotPick.includes(k)?pilotPick.filter(x=>x!==k):[...pilotPick,k];sfx.tap();renderPilot()});
+ const g=$('pl_go');if(g)g.onclick=()=>{const f=pilotFee();if(S.coins<f)return;S.coins-=f;R.pilot={pick:[...pilotPick].sort().join(','),t:PILOT_T,msg:''};SND.se.ok();renderPilot()}}
+function stepPilot(dt){const pl=R.pilot;if(!pl||!(pl.t>0))return;const was=pl.t;pl.t-=dt;
+ if(pl.t>0){if(!SIM&&$('sh_pilot').classList.contains('on')&&Math.ceil(pl.t)!==Math.ceil(was))renderPilot();return}
+ const hit=pilotRecs().find(r=>recSet(r)===pl.pick);const c=cen(ROOMS.pilot);
+ if(hit&&!S.up['rec_'+hit.id]){S.up['rec_'+hit.id]=1;pl.msg=L('発見！ ','Discovered! ')+N(hit.n);if(!SIM){banner('⚗️ '+L('新スタイル発見！','New style!'),N(hit.n)+L('　作るタブでタンクに設定できる','  set it on a tank in the Make tab'));SND.se.discover();confetti();ring(c.x,c.y,'#b388ff',160);shake(8)}}
+ else if(hit){pl.msg=L('もう知ってるスタイル：','Already known: ')+N(hit.n);if(!SIM)SND.se.good()}
+ else{const a=pl.pick.split(',');const near=pilotRecs().some(r=>{if(S.up['rec_'+r.id])return false;const b=recSet(r).split(',');return a.filter(x=>!b.includes(x)).length+b.filter(x=>!a.includes(x)).length===1});
+  pl.msg=near?L('おしい！ 材料があと1つちがう','So close! One ingredient off'):L('名もなきビールができた…。組み合わせを変えてみよう','A nameless beer… try another mix');if(!SIM)SND.se.miss()}
+ if(!SIM){if($('sh_pilot').classList.contains('on'))renderPilot();else toast('⚗️ '+pl.msg)}}
 /* 醸造長の案内（最初の5分）。画面の上に出る。タップですぐ次へ、放っておくと3.6秒で次へ */
 let talkQ=[],talkTO=0;
 function talk(lines){if(SIM)return;talkQ=[...lines];nextTalk()} // 新しい案内が来たら古いのは飛ばす（サクサク）
@@ -866,7 +896,7 @@ function buildPlot(pl){
  sfx.whoosh();sfx.build();checkMission();save();
 }
 function padList(){const l=[];for(const k in ST)if(ST[k].pad)l.push([k,padOf(ST[k])]);for(let i=0;i<S.up.tanks;i++)l.push(['tank'+i,padOf(tankRect(i))]);for(const c of cells())l.push([c.k,padOf(c)]);for(const k in ROOMS)if(S.rooms[k]&&!/^bh/.test(k)&&PADROOM.includes(k))l.push([k,padOf(ROOMS[k])]);for(const k in ST2)if(ST2[k].pad&&st2On(k))l.push([k,padOf(ST2[k])]);return l}
-const PADROOM=['dock','barrel','canning','canrack','canship','silo','hsilo','ysilo','asilo','cold','qc','train','booth'];
+const PADROOM=['pilot','dock','barrel','canning','canrack','canship','silo','hsilo','ysilo','asilo','cold','qc','train','booth'];
 const ZM=40;   // 設備のまわり全体が受け渡しの判定
 const rDist=(p,r)=>Math.hypot(Math.max(r.x-p.x,0,p.x-r.x-r.w),Math.max(r.y-p.y,0,p.y-r.y-r.h));
 function zoneAt(p){let on=null,bd=1e9;for(const [k,r] of padList()){const full=rectOf(k)||r;const d=Math.min(rDist(p,r),rDist(p,full)*(k.startsWith('c_')?1:1)+.01);if(d<=ZM&&d<bd){bd=d;on=k}}return on}
@@ -1037,6 +1067,7 @@ function roomAction(k){const r=ROOMS[k],c=r?cen(r):null;
   return true}
  if(k==='qc'){if(kegIdx()>=0&&!qcOpen&&P.noPick!==k){const u=P.kegRec[P.kegRec.length-1];P.noPick=k;showQC(kb(u))}return true}
  if(k==='train'){if(P.still>.3&&S.staff.length){R.trT=(R.trT||0)+.5;P.pickT=.5;S.staff.forEach((s,i)=>{if(NPC[i])gainXP(s,i)});if(Math.random()<.4)floatText(c.x,c.y-40,'🎓 '+L('講習中','Training')+' +XP','#7cf',14,.9)}return true}
+ if(k==='pilot'){if(P.noPick!==k){P.noPick=k;openPilot()}return true}
  if(k==='booth'){if(kegIdx()>=0&&P.noPick!==k){const u=takeKeg();if(R.entry){P.carry.push('keg');P.kegRec.push(R.entry)}R.entry=u;P.noPick=k;sfx.put();bounce('booth',.6);toast('🏆 '+L('出品：','Entered: ')+N(recOf(kb(u)).n)+' ★'+qStars(kq(u)-freshLoss(u)))}return true}
  return false}
 function srcFind(pred){ // 樽の取り出し元：大型冷蔵庫 → 置き場
@@ -1264,6 +1295,10 @@ function roomState(k,r){const x=r.x+r.w/2,y=r.y-14;
  if(k==='booth'){const m=Math.max(0,Math.ceil(((S.contestAt||0)-(S.clock||0))/60));pill(x,y,(R.entry?'★'+qStars(kq(R.entry)-freshLoss(R.entry))+' ':'')+m+L('分','m'),R.entry?'#ffd23f':'#fff')}
  if(k==='qc'){const a=Object.keys(S.qcB||{}).filter(q=>S.qcB[q]>(S.clock||0));if(a.length)pill(x,y,'🔬 '+a.map(q=>N(recOf(q).n)).join('・')+' +15','#d9f0e1')}}
 function drawRoomArt(k,r,tt){const {x,y,w,h}=r;
+ if(k==='pilot'){rr(x,y,w,h,10,'#efe6f7',1);for(let j=0;j<3;j++){const tx=x+40+j*70;rr(tx,y+30,44,h-44,8,'#dfe5e8',1);rr(tx+6,y+20,32,14,7,'#c9d1d6',1);cx.fillStyle=['#e9b23c','#3a2016','#f08aa0'][j];cx.fillRect(tx+6,y+60,32,h-80)}
+  rr(x+w-170,y+24,150,h-40,8,'#fff',1);cx.fillStyle='#3a2e25';cx.font='bold 13px system-ui';cx.textAlign='center';cx.fillText(L('試作醸造所','Pilot brewery'),x+w-95,y+48);
+  const pl=R.pilot;if(pl&&pl.t>0){cx.fillStyle='#8e5ad6';cx.fillRect(x+w-160,y+60,130*(1-pl.t/PILOT_T),12);cx.strokeStyle=OUT;cx.lineWidth=2;cx.strokeRect(x+w-160,y+60,130,12);if(Math.sin(tt*8)>0)circ(x+62+Math.random()*120,y+28,3,'#fff')}
+  else{cx.font='bold 11px system-ui';cx.fillStyle='#8e5ad6';cx.fillText(L('立つと試作できる','Stand here to brew a test'),x+w-95,y+70)}return}
  if(k==='canrack'){const cool=lvl('cancool');if(cool){rr(x,y,w,h,8,'#e6f3fa',1);rr(x+4,y+4,w-8,h-8,5,'#cfe8f5','#9fc3d8')}else{rr(x,y+h-10,w,10,3,'#8a5a2b',1);rr(x+4,y+10,4,h-20,2,'#8a5a2b',1);rr(x+w-8,y+10,4,h-20,2,'#8a5a2b',1);rr(x+4,y+h/2,w-8,4,2,'#8a5a2b',1)}
   const o=R.canOut||[];for(let j=0;j<Math.min(o.length,12);j++)drawItem('can',x+16+(j%3)*28,y+h-18-Math.floor(j/3)*20,1);if(cool){cx.fillStyle='#3a8ee5';cx.font='bold 9px system-ui';cx.textAlign='center';cx.fillText('AUTO ❄',x+w/2,y+14)}return}
  if(k==='canship'){rr(x+6,y+30,w-12,h-30,8,'#3a8ee5',1);rr(x+22,y+48,w-44,h-48,4,'#2b2420',1);for(let j=0;j<3;j++)drawItem('can',x+30+j*30,y+24,1);return}
@@ -1398,7 +1433,7 @@ function draw(tt){
  add(ST.kettle.y+ST.kettle.h,SQ('kettle',ST.kettle,()=>drawKettle(ST.kettle,tt)));
  add(ST.hx.y+ST.hx.h,SQ('hx',ST.hx,()=>drawHX(ST.hx)));
  for(const k in ST2)if(st2On(k)){const r=ST2[k],t=k.slice(0,-1),M=R[k];add(r.y+r.h,SQ(k,r,()=>t==='mill'?drawMill(r,M):t==='mash'?drawMash(r,M):t==='kettle'?drawKettle(r,tt,M):drawHX(r,M)))}
- for(const k of ['canning','canrack','canship','silo','hsilo','ysilo','asilo','cold','qc','train','booth'])if(S.rooms[k])add(ROOMS[k].y+ROOMS[k].h,SQ(k,ROOMS[k],()=>{drawRoomArt(k,ROOMS[k],tt);const r=ROOMS[k];pill(r.x+r.w/2,r.y+r.h+12,ROOMS[k].ic+' '+N(ROOMS[k].n)+(r.w>=300?' · '+N(ROOMS[k].d):''),'#fffaf2');roomState(k,r)}));
+ for(const k of ['pilot','canning','canrack','canship','silo','hsilo','ysilo','asilo','cold','qc','train','booth'])if(S.rooms[k])add(ROOMS[k].y+ROOMS[k].h,SQ(k,ROOMS[k],()=>{drawRoomArt(k,ROOMS[k],tt);const r=ROOMS[k];pill(r.x+r.w/2,r.y+r.h+12,ROOMS[k].ic+' '+N(ROOMS[k].n)+(r.w>=300?' · '+N(ROOMS[k].d):''),'#fffaf2');roomState(k,r)}));
  if(S.rooms.garden)add(ROOMS.garden.y+ROOMS.garden.h,SQ('garden',ROOMS.garden,()=>{const r=ROOMS.garden;rr(r.x,r.y+70,r.w,r.h-70,10,'#9fd47a',1);for(let i=0;i<4;i++){const gx=r.x+55+i*110;rr(gx-4,r.y+20,8,72,3,'#8a5a2b',1);cx.beginPath();cx.moveTo(gx-44,r.y+30);cx.quadraticCurveTo(gx,r.y-6,gx+44,r.y+30);cx.closePath();cx.fillStyle=['#e5483a','#f5c542','#3a8ee5','#e84393'][i];cx.fill();ol(2);rr(gx-28,r.y+86,56,14,5,'#c8741e',1)}}));
  for(const f of zoneFrames())add(f.y+f.h,SQ('z_'+f.z,f,()=>drawZone(f)));
  add(0,()=>{for(const c of cells()){const t=SNm(c.item);cx.font='bold 9px system-ui';const w=cx.measureText(t).width+10;rr(c.x+c.w/2-w/2,c.y+c.h+6,w,15,7,'#fffaf2',1);cx.fillStyle=OUT;cx.textAlign='center';cx.fillText(t,c.x+c.w/2,c.y+c.h+17)}});
@@ -1484,7 +1519,7 @@ function hud(){drawPins();
  else{const m=curMiss();
   if(m&&m[0].startsWith('room_')){const rm=ROOMS[m[0].slice(5)];ic=rm.ic;tx=L('区画に立って「'+N(rm.n)+'」を建てる','Build the '+N(rm.n)+' on its lot');rw='🪙'+fmt(mCost(m))+' 🎁+'+fmt(missionReward(m))}
   else if(m){const u=UPS.find(x=>x.id===m[0]);ic=u.ic;const lvTx=(upMax(u)!==1&&!u.rec&&u.id!=='stage')?' Lv'+m[1]:'';
-   tx=u.id==='stage'?L(N(STAGES[m[1]].n)+'へ進む','Upgrade to '+N(STAGES[m[1]].n)):L(upName(u)+lvTx+' を買う','Buy '+upName(u)+lvTx);rw='🪙'+fmt(mCost(m))+' 🎁+'+fmt(missionReward(m))}
+   tx=u.id==='stage'?L(N(STAGES[m[1]].n)+'へ進む','Upgrade to '+N(STAGES[m[1]].n)):(u.rec?L('試作醸造所で「'+N(recOf(u.rec).n)+'」を発見','Discover '+N(recOf(u.rec).n)+' at the pilot brewery'):L(upName(u)+lvTx+' を買う','Buy '+upName(u)+lvTx));rw='🪙'+fmt(mCost(m))+' 🎁+'+fmt(missionReward(m))}
   else{const pl=plots().find(p=>p.id!=='tank'&&S.coins>=p.cost-(S.paid[p.id]||0));const s=suggest();if(pl){ic=pl.ic;tx=L('下の区画に立って「','Stand on the lot to build ')+pl.n+L('」を建てよう','');tip=true}else if(s){ic='💡';tx=reasonTx(s[1])+' → '+upName(s[0]);tip=true}else if(unlockedRecs().length>1&&S.up.tanks>1&&new Set(S.tankRec.slice(0,S.up.tanks)).size<2){ic='🍻';tx=L('タンクごとに別レシピ → 飲み比べボーナス','Different recipe per tank → flight bonus');tip=true}
   else if(!P.serving){ic='🙋';tx=L('カウンター横に立つと販売が加速！','Stand by the bar to sell faster!')}else{ic='🏆';tx=L('接客中！ 称号：','Serving! Title: ')+titleNow()}}}
  if(qte){ic='🎯';tx=qte.label?qte.label+L('：白い線が真ん中でタップ',': tap when the line is centered'):L('白い線が真ん中に来たらタップ！','Tap when the white line hits the middle!');rw=''}
@@ -1497,7 +1532,8 @@ function hud(){drawPins();
 }
 function checkMission(){const m=curMiss();if(!m||S.tut<4)return;if(mVal(m[0])>=m[1]){const r=missionReward(m);addCoins(r,P.x,P.y-60,6);S.mission++;confetti();sfx.build();floatText(P.x,P.y-100,'🎯 +'+fmt(r),'#fff',20,1.4)}}
 {const t=$('talk');for(const ev of ['pointerdown','touchstart','mousedown'])t.addEventListener(ev,e=>e.stopPropagation());t.onclick=e=>{e.stopPropagation();sfx.tap();nextTalk()}}
-$('mission').onclick=()=>{audio();if(S.tut<4)return;const m=curMiss();if(m&&m[0].startsWith('room_')){const rm=ROOMS[m[0].slice(5)];const v=rm.y<300?L('上','top'):rm.y<800?L('中ほど','middle'):L('下','bottom'),hz=rm.x<560?L('左','left'):rm.x<1120?L('真ん中','center'):L('右','right');toast('📍 '+L(`マップの${hz}・${v}にある「${N(rm.n)}」の黄色いマスに立ってね`,`Stand on the yellow lot of ${N(rm.n)} (${v} ${hz} of the map)`));return}if(m){const u=UPS.find(x=>x.id===m[0]);openUp(u.tab,u.id);return}const s=suggest();if(s)openUp(s[0].tab,s[0].id)};
+$('pl_x').onclick=()=>{$('sh_pilot').classList.remove('on')};$('pl_t').textContent=L('試作醸造所','Pilot brewery');
+$('mission').onclick=()=>{audio();if(S.tut<4)return;const m=curMiss();if(m&&m[0].startsWith('room_')){const rm=ROOMS[m[0].slice(5)];const v=rm.y<300?L('上','top'):rm.y<800?L('中ほど','middle'):L('下','bottom'),hz=rm.x<560?L('左','left'):rm.x<1120?L('真ん中','center'):L('右','right');toast('📍 '+L(`マップの${hz}・${v}にある「${N(rm.n)}」の黄色いマスに立ってね`,`Stand on the yellow lot of ${N(rm.n)} (${v} ${hz} of the map)`));return}if(m){const u=UPS.find(x=>x.id===m[0]);if(u.rec){if(S.rooms.pilot)openPilot();else toast('📍 '+L('マップの左下に「試作醸造所」を建てよう','Build the pilot brewery at the bottom left'));return}openUp(u.tab,u.id);return}const s=suggest();if(s)openUp(s[0].tab,s[0].id)};
 
 /* ================= upgrade sheet ================= */
 let curTab='make';
@@ -1755,7 +1791,7 @@ function loop(now){
  if(boostT>0)boostT-=dt;
  if(qte){qte.t+=dt;if(qte.t>qte.dur)resolveQTE(true)}
  SND.setLayer(combo>=20?2:rushT>0?1:0);
- stepPlayer(dt);stepProcess(dt);stepCustomers(dt);stepStaff(dt);guideTick();kcTick(dt);
+ stepPlayer(dt);stepProcess(dt);stepPilot(dt);stepCustomers(dt);stepStaff(dt);guideTick();kcTick(dt);
  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.sq?60:-20)*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
  for(const k in BOUNCE)BOUNCE[k]=Math.max(0,BOUNCE[k]-dt*1.8);for(const k in RAYS)RAYS[k]=Math.max(0,RAYS[k]-dt*.6);
  for(const k in TANKDROP){const d=TANKDROP[k];const was=d.t;d.t+=dt;if(was<.45&&d.t>=.45){sfx.land();shake(14);if(k==='all'){for(const kk of ['mill','mash','kettle','hx','fridge','rack','counter'])bounce(kk);ring(cam.x,cam.y,'#fff',260)}else{const c=cen(rectOf(k));ring(c.x,c.y+60,'#c8b89a',130);foam(c.x,c.y+60,24,'#d8ccb6');confetti()}}if(d.t>1.6)delete TANKDROP[k]}
@@ -1786,8 +1822,9 @@ function simulate(hours,dt=.5){
    else if(S.rooms.dock&&R.rack.length>=Math.max(2,rackCap()-2)&&!S.staff.some(x=>x.role==='ship')){for(let i=0;i<kegCap()&&R.rack.length;i++)shipUnit(R.rack.pop())}
    else{let best=null,bd=0;for(const z of ['malt','hop','yeast','adj'])for(const it of zoneItems(z)){const d=deficit(it);if(d>bd){bd=d;best=it}}
     if(best){for(let i=0;i<cap();i++){const k=dstFor(best);if(accepts(k,best))deliverTo(k,best);else break}}}}
-  P.serving=false;stepProcess(dt);stepCustomers(dt);stepStaff(dt);t+=dt;
+  P.serving=false;stepProcess(dt);stepCustomers(dt);stepStaff(dt);stepPilot(dt);t+=dt;
   buyT+=dt;if(buyT>=2){buyT=0;
+   if(S.rooms.pilot&&!(R.pilot&&R.pilot.t>0)){const lk=pilotRecs().filter(r=>!S.up['rec_'+r.id]).sort((a,b)=>a.cost-b.cost)[0];const f=pilotFee();if(lk&&S.coins>=f*1.2){S.coins-=f;R.pilot={pick:recSet(lk),t:PILOT_T,msg:''}}}
    const m=curMiss();if(m&&!m[0].startsWith('room_')){const u=UPS.find(x=>x.id===m[0]);if(upVisible(u)&&!upMaxed(u)&&S.coins>=upCost(u))buy(u.id)}
    for(const k in ROOMS)if(!ROOMS[k].auto&&!S.rooms[k]&&S.up.stage>=ROOMS[k].st&&S.coins>roomCost(k)*1.2){S.coins-=roomCost(k);S.rooms[k]=1;if(S.up.stage===0)mark('room:'+k)}
    for(const k of Object.keys(RES))if(RL(k)<RES_MAX&&resFree()>=RL(k)+1)S.res[k]=RL(k)+1;
