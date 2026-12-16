@@ -43,7 +43,7 @@ const halfW = (y: number) => lerp(gl.bot, gl.top, (GB - y) / gl.h);
 export const pour: MiniGame = {
   id: 'pour', name: '注ぐ', finger: '長押し', room: 'bar', floorY: 540,
   how: ['長押しでビールを注ぐ', 'ビールが「泡の線」に来たら離す', '泡の量はビールの種類で変わる'],
-  cards: ['k_serve_foam', 'k_serve_ratio', 'k_serve_cleanglass', 'k_serve_shape', 'k_serve_pint', 'k_serve_temp', 'k_serve_tap'],
+  cards: ['k_serve_foam', 'k_serve_tilt', 'k_serve_rinse', 'k_serve_cleanglass', 'k_serve_shape', 'k_serve_pint', 'k_serve_temp', 'k_serve_tap'],
   start(c) {
     ctx = c; gl = GLASSES[(Math.random() * GLASSES.length) | 0]; level = 0; holding = false; done = false; holdT = 0; after = 0; extra = 0; slide = 0;
     rate = rand(RATE_MIN, RATE_MAX); customer = (Math.random() * 4) | 0;
