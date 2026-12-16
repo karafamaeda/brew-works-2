@@ -16,7 +16,7 @@ export function judgePour(top: number): Grade {
   return top >= GOOD[0] && top <= GOOD[1] ? 'good' : 'miss';
 }
 
-type Glass = { name: string; top: number; bot: number; h: number; beer: string; order: string; foam: keyof typeof FOAM };
+export type Glass = { name: string; top: number; bot: number; h: number; beer: string; order: string; foam: keyof typeof FOAM };
 const GLASSES: Glass[] = [
   { name: 'ジョッキ', top: 54, bot: 54, h: 150, beer: '#f5c84a', order: 'ピルスナー！', foam: 'lots' },
   { name: 'ヴァイツェングラス', top: 46, bot: 34, h: 190, beer: '#f2c76a', order: 'ヴァイツェンを', foam: 'lots' },
@@ -27,6 +27,10 @@ const GLASSES: Glass[] = [
 ];
 
 let ctx: Ctx;
+/** 本編から：注文のグラスを決める（null なら試作どおりランダム） */
+let forced: Glass | null = null;
+export function forceGlass(g: Glass | null) { forced = g; }
+export const POUR_GLASSES = GLASSES;
 let gl = GLASSES[0], level = 0, rate = 0.4, holding = false, done = false, holdT = 0, after = 0, extra = 0, snd: Loop | null = null, slide = 0, handle = 0, wob = 0, customer = 0;
 const GX = 150, GB = 520; // グラスの底の中心
 const FX = 150, FY = 270;  // 注ぎ口
@@ -45,7 +49,7 @@ export const pour: MiniGame = {
   how: ['長押しでビールを注ぐ', 'ビールが「泡の線」に来たら離す', '泡の量はビールの種類で変わる'],
   cards: ['k_serve_foam', 'k_serve_tilt', 'k_serve_rinse', 'k_serve_cleanglass', 'k_serve_shape', 'k_serve_pint', 'k_serve_temp', 'k_serve_tap'],
   start(c) {
-    ctx = c; gl = GLASSES[(Math.random() * GLASSES.length) | 0]; level = 0; holding = false; done = false; holdT = 0; after = 0; extra = 0; slide = 0;
+    ctx = c; gl = forced ?? GLASSES[(Math.random() * GLASSES.length) | 0]; level = 0; holding = false; done = false; holdT = 0; after = 0; extra = 0; slide = 0;
     rate = rand(RATE_MIN, RATE_MAX); customer = (Math.random() * 4) | 0;
   },
   prompt() { return done ? '…' : holding ? '泡の線で離す！' : `長押しで注ぐ（${FOAM_NAME[gl.foam]}）`; },

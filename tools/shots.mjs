@@ -15,16 +15,21 @@ for (let i = 0; i < 50; i++) {
   await new Promise((r) => setTimeout(r, 200));
 }
 
+const B = ['base_malt', 'bitter_hop', 'ale_yeast'];
+const job = (k) => `__game.jobs.find((j) => j.kind === '${k}')?.id`;
 const shots = [
-  ['01-start', 'ja', async () => {}],
-  ['02-busy', 'ja', async (p) => { await p.evaluate(() => { __game.simulate(150, { perfect: 0, react: 40 }); __game.focus('fermenter'); }); }],
-  ['03-shop', 'ja', async (p) => { await p.evaluate(() => { __game.simulate(240, { perfect: 0.5, react: 6, work: 6 }); __game.focus('shop'); }); }],
-  ['03b-arrows', 'ja', async (p) => { await p.evaluate(() => { __game.simulate(240, { perfect: 0.5, react: 6, work: 6 }); __game.focus('materials'); }); }],
-  ['04-left', 'ja', async (p) => { await p.evaluate(() => { __game.camera.x = 0; }); }],
-  ['05-right', 'ja', async (p) => { await p.evaluate(() => { __game.camera.x = 780; __game.camera.y = 0; }); }],
-  ['06-minigame', 'ja', async (p) => { await p.evaluate(() => { __game.step(1); __game.startJob(__game.jobs[0].id); }); }],
-  ['07-settings-en', 'en', async (p) => { await p.evaluate(() => __game.openSettings()); }],
-  ['08-scale3', 'ja', async (p) => { await p.evaluate(() => { __game.setScale(3); __game.camera.x = 780; __game.camera.y = 0; }); }],
+  ['01-start', 'ja', async (p) => { await p.waitForTimeout(5500); }],
+  ['02-recipe', 'ja', async (p) => { await p.evaluate(() => __game.step(6)); await p.evaluate(`__game.startJob(${job('brew')})`); }],
+  ['03-mill', 'ja', async (p) => { await p.evaluate(() => __game.step(6)); await p.evaluate(`__game.startJob(${job('brew')})`); await p.waitForTimeout(300); const h = await p.evaluate(() => __game.hits.find((x) => x.id === 'recipe:go')); await p.mouse.click(h.x, h.y); }],
+  ['04-shop-taproom', 'ja', async (p) => { await p.evaluate(() => { __game.tut('skip'); __game.state.found = ['pale_ale', 'amber_ale']; __game.state.taps = [{ style: 'pale_ale', left: 14, q: 0.8 }, { style: 'amber_ale', left: 6, q: 0.8 }]; __game.step(40); __game.focus('shop'); }); }],
+  ['05-discover', 'ja', async (p) => { await p.evaluate((B) => { __game.step(6); __game.complete(__game.jobs.find((j) => j.kind === 'brew').id, 'good', B); __game.step(16); __game.complete(__game.jobs.find((j) => j.kind === 'rack').id, 'perfect'); }, B); await p.waitForTimeout(1500); }],
+  ['06-pour', 'ja', async (p) => { await p.evaluate(() => { __game.tut('skip'); __game.state.taps = [{ style: 'amber_ale', left: 14, q: 0.8 }, null]; __game.step(20); }); await p.evaluate(`__game.startJob(${job('pour')})`); }],
+  ['07-kegwash', 'ja', async (p) => { await p.evaluate(() => { __game.tut('skip'); __game.state.kegsDirty = 3; __game.step(1); __game.camera.x = 0; __game.camera.y = 300; }); }],
+  ['08-zukan', 'ja', async (p) => { await p.evaluate(() => { __game.tut('skip'); __game.state.found = ['pale_ale', 'amber_ale']; __game.open('zukan'); }); }],
+  ['09-upgrade', 'ja', async (p) => { await p.evaluate(() => { __game.tut('skip'); __game.state.found = ['pale_ale', 'amber_ale']; __game.state.coins = 120000; __game.open('upgrade'); }); }],
+  ['10-scale2', 'ja', async (p) => { await p.evaluate(() => { __game.tut('skip'); __game.state.found = ['pale_ale', 'amber_ale']; __game.state.coins = 120000; __game.scaleUp(); }); await p.waitForTimeout(4500); await p.evaluate(() => __game.focus('fermenter')); }],
+  ['11-right', 'ja', async (p) => { await p.evaluate(() => { __game.tut('skip'); __game.camera.x = 780; __game.camera.y = 0; }); }],
+  ['12-settings-en', 'en', async (p) => { await p.evaluate(() => __game.open('settings')); }],
 ];
 
 const browser = await chromium.launch();

@@ -1,5 +1,7 @@
 // 自動プレイ（10章）。画面を描かずに中身だけ速回しする。ブラウザでも Node でも動く。
-import { complete, step } from './model.ts';
+import { bestRecipe, buy, canScaleUp, complete, scaleUp, step } from './model.ts';
+import { tutUi } from './tutorial.ts';
+import { INGREDIENTS } from '../data/tuning.ts';
 import { makeRng } from './rng.ts';
 import { createState, type GameState, type Grade } from './state.ts';
 
@@ -12,6 +14,8 @@ export interface SimOpts {
   work?: number;
   easy?: boolean;
   dt?: number;
+  /** 材料を買う・規模アップする（既定：する） */
+  shop?: boolean;
   seed?: number;
 }
 
@@ -37,6 +41,15 @@ export function simulate(s: GameState, seconds: number, o: SimOpts = {}): SimRep
 
   while (s.time - start < seconds) {
     step(s, dt);
+    // 画面側のできごと（スクロールで店を見る・図鑑を閉じる）は、少し待ってから起きたことにする
+    if (s.tut.step === 'ferm1' && s.time - s.tut.t > 6) tutUi(s, 'saw_shop');
+    if (s.tut.step === 'zukan' && s.time - s.tut.t > 6) tutUi(s, 'zukan_closed');
+    if (o.shop !== false) {
+      for (const ing of INGREDIENTS) if (!s.owned.includes(ing.id) && s.coins >= ing.cost + 20_000 && (s.tut.step === 'end' || ing.id === 'caramel_malt') && s.tut.step !== 'welcome') { buy(s, ing.id); mark('buy.' + ing.id); }
+      if (s.tut.step === 'buy1' && s.coins >= 15_000) buy(s, 'caramel_malt');
+      if (canScaleUp(s)) { scaleUp(s); mark('scale.' + s.scale); }
+    }
+    if (s.tut.step === 'end') mark('tutorial.end');
     busyAcc += s.jobs.length; n++;
     maxBusy = Math.max(maxBusy, s.jobs.length);
     // 手は1本：今の作業が終わるまで次に触れない。古い順にやる。
@@ -45,13 +58,12 @@ export function simulate(s: GameState, seconds: number, o: SimOpts = {}): SimRep
       if (j) {
         const r = rng();
         const g: Grade = r < perfect ? 'perfect' : r < perfect + (1 - perfect) / 2 ? 'good' : 'miss';
-        complete(s, j.id, g);
+        complete(s, j.id, g, { recipe: bestRecipe(s) });
         handsFreeAt = s.time + work;
         mark('first.' + j.kind);
       }
     }
-    if (s.coins >= 10_000) mark('coins.10k');
-    if (s.coins >= 100_000) mark('coins.100k');
+    if (s.found.length >= 2) mark('styles.2');
   }
   const secs = s.time - start;
   const done = { perfect: s.stats.done.perfect - d0.perfect, good: s.stats.done.good - d0.good, miss: s.stats.done.miss - d0.miss };
