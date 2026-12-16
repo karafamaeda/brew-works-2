@@ -29,11 +29,7 @@ const markX = (m: number) => BX0 + ((60 - m) / 60) * (BX1 - BX0);
 export const hops: MiniGame = {
   id: 'hops', name: '煮沸・ホップ', finger: 'スワイプ', room: 'tile', floorY: 620,
   how: ['針がホップの目印に来たら', '上にスワイプして投げ入れる', '始め＝苦味、終わり＝香り'],
-  knowledge: [
-    '煮沸の始めに入れたホップは、長く煮られて苦味になる（アルファ酸が変わる）。',
-    '終わりの方に入れたホップは、香りが飛ばずに残る。IPAの華やかな香りはこっち。',
-    '煮沸はふつう60分。麦汁の殺菌と、いらない香りを飛ばす役目もある。',
-  ],
+  cards: ['k_hop_what', 'k_hop_timing', 'k_hop_alpha', 'k_proc_boil', 'k_proc_flameout', 'k_proc_dms', 'k_proc_hotbreak', 'k_hop_pellet'],
   start(c) {
     ctx = c; clock = -LEAD; done = false; hopsFly = []; swiping = false;
     const plan = PLANS[(Math.random() * PLANS.length) | 0];

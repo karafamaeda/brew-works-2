@@ -41,11 +41,7 @@ const halfW = (y: number) => lerp(gl.bot, gl.top, (GB - y) / gl.h);
 export const pour: MiniGame = {
   id: 'pour', name: '注ぐ', finger: '長押し', room: 'bar', floorY: 540,
   how: ['長押しでビールを注ぐ', '泡のてっぺんがフチに来たら離す', '離したあと泡が少し盛り上がる！'],
-  knowledge: [
-    '泡はビールのふた。香りと炭酸を閉じこめて、ビールが空気にふれるのを防ぐ。',
-    'ビール7：泡3 がおいしく見えて飲みやすいと言われる比率。',
-    'グラスは洗剤や油が残っていると泡がすぐ消える。泡もちはグラスのきれいさのしるし。',
-  ],
+  cards: ['k_serve_foam', 'k_serve_ratio', 'k_serve_cleanglass', 'k_serve_shape', 'k_serve_pint', 'k_serve_temp', 'k_serve_tap'],
   start(c) {
     ctx = c; gl = GLASSES[(Math.random() * GLASSES.length) | 0]; level = 0; holding = false; done = false; holdT = 0; after = 0; extra = 0; slide = 0;
     rate = rand(RATE_MIN, RATE_MAX); customer = (Math.random() * 4) | 0;

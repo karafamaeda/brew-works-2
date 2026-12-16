@@ -30,11 +30,7 @@ const ty = (v: number) => GY1 - ((v - TMIN) / (TMAX - TMIN)) * (GY1 - GY0);
 export const mash: MiniGame = {
   id: 'mash', name: '糖化', finger: '長押し', room: 'tile', floorY: 620,
   how: ['押している間は火がつく', '離すと冷める（少し遅れて効く）', '温度を目標の帯にキープ！'],
-  knowledge: [
-    '糖化は、麦芽の酵素がデンプンを糖に変える工程。だいたい62〜68℃。',
-    '低め（63℃前後）だと酵母が食べやすい糖が増えて、ドライでキレのある味に。',
-    '高め（67℃前後）だと甘みとコクが残る。同じ材料でも温度で味が変わる。',
-  ],
+  cards: ['k_proc_mash', 'k_proc_mash_low', 'k_proc_mash_high', 'k_proc_enzyme', 'k_proc_ph', 'k_proc_sparge'],
   start(c) {
     ctx = c; temp = T0 + rand(-1, 1); rate = 0; holding = false; done = false; el = 0; kept = 0; outside = 0; entered = false; started = false;
     if (Math.random() < 0.5) { lo = 63; hi = 65.5; label = 'ドライに'; } else { lo = 66; hi = 68.5; label = 'コクを出す'; }

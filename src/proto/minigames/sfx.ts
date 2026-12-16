@@ -80,6 +80,13 @@ export const sfx = {
   whoosh() { noise(now(), 0.2, 0.12, 'bandpass', 800, { to: 2500, q: 0.7 }); },
 };
 
+function fizz(v: number) {
+  if (!ac) return;
+  const t = ac.currentTime + Math.random() * 0.03;
+  const f = 2500 + Math.random() * 3500;
+  tone(t, f, 0.015, 0.012 * v, 'sine', { to: f * 1.3 });
+}
+
 /** 押している間ずっと鳴る音。set(0..1) で高さ・強さを変える */
 export interface Loop { set(x: number): void; stop(): void }
 export function loop(kind: 'grind' | 'heat' | 'pour' | 'fill' | 'gurgle' | 'scrub' | 'sanitize'): Loop {
@@ -94,6 +101,8 @@ export function loop(kind: 'grind' | 'heat' | 'pour' | 'fill' | 'gurgle' | 'scru
   let osc: OscillatorNode | null = null; let og: GainNode | null = null;
   let level = 0.15;
   let timer = 0;
+  let resF: BiquadFilterNode | null = null;
+  let fillLv = 0;
   if (kind === 'grind') {
     fl.type = 'bandpass'; fl.frequency.value = 500; fl.Q.value = 1.5; level = 0.35;
     const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 22; lg.gain.value = 0.15;
@@ -101,9 +110,22 @@ export function loop(kind: 'grind' | 'heat' | 'pour' | 'fill' | 'gurgle' | 'scru
   } else if (kind === 'heat') {
     fl.type = 'lowpass'; fl.frequency.value = 350; level = 0.4;
   } else if (kind === 'pour' || kind === 'fill') {
-    fl.type = 'bandpass'; fl.frequency.value = 900; fl.Q.value = 0.8; level = 0.18;
-    osc = a.createOscillator(); osc.type = 'sine'; osc.frequency.value = 300;
-    og = a.createGain(); og.gain.value = 0.035; osc.connect(og); og.connect(g); osc.start(); nodes.push(osc);
+    // 注ぐ音：①水流のシャー（広い帯域、ゆらぐ） ②器の中の共鳴（満ちるほど高くなる「トクトク」） ③細かい泡のはじける音
+    const vol = kind === 'pour' ? 1 : 0.7;
+    fl.type = 'bandpass'; fl.frequency.value = 2600; fl.Q.value = 0.6; level = 0.2 * vol;
+    const res = a.createBiquadFilter(); res.type = 'bandpass'; res.frequency.value = 420; res.Q.value = 9;
+    const rg = a.createGain(); rg.gain.value = 0.9 * vol;
+    src.connect(res); res.connect(rg); rg.connect(g);
+    const low = a.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 260;
+    const lg = a.createGain(); lg.gain.value = 0.5 * vol; src.connect(low); low.connect(lg); lg.connect(g);
+    resF = res;
+    // 流れのゆらぎ
+    timer = window.setInterval(() => {
+      const n = a.currentTime;
+      g.gain.setTargetAtTime(level * (0.7 + Math.random() * 0.5), n, 0.02);
+      rg.gain.setTargetAtTime((0.6 + Math.random() * 0.6) * vol, n, 0.015);
+      if (Math.random() < 0.5) fizz(vol * (0.4 + fillLv));
+    }, 45);
   } else if (kind === 'gurgle') {
     fl.type = 'lowpass'; fl.frequency.value = 400; level = 0.12;
     timer = window.setInterval(() => sfx.bubble(), 90);
@@ -121,7 +143,7 @@ export function loop(kind: 'grind' | 'heat' | 'pour' | 'fill' | 'gurgle' | 'scru
       const n = a.currentTime;
       if (kind === 'grind') fl.frequency.setTargetAtTime(400 + x * 900, n, 0.05);
       if (kind === 'heat') fl.frequency.setTargetAtTime(250 + x * 500, n, 0.1);
-      if ((kind === 'pour' || kind === 'fill') && osc) { osc.frequency.setTargetAtTime(220 + x * 700, n, 0.05); fl.frequency.setTargetAtTime(700 + x * 1500, n, 0.05); }
+      if ((kind === 'pour' || kind === 'fill') && resF) { fillLv = x; resF.frequency.setTargetAtTime(380 * 2 ** (x * 1.9), n, 0.05); fl.frequency.setTargetAtTime(2400 + x * 1200, n, 0.1); }
       if (kind === 'gurgle') fl.frequency.setTargetAtTime(300 + x * 1500, n, 0.05);
       if (kind === 'scrub') g.gain.setTargetAtTime(0.0001 + Math.min(x, 1) * 0.25, n, 0.03);
       if (kind === 'sanitize' && osc) osc.frequency.setTargetAtTime(180 + x * 500, n, 0.05);

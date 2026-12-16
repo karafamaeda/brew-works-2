@@ -28,11 +28,7 @@ const SY = 680, SX0 = 40, SW = 310;
 export const kegWash: MiniGame = {
   id: 'kegwash', name: 'ケグ洗浄', finger: 'こする＋長押し', room: 'pipes', floorY: 640,
   how: ['① 汚れの上を指で往復してこする', '② 長押しで殺菌、ゲージの緑で離す', '早くて正確ならパーフェクト'],
-  knowledge: [
-    '醸造の仕事の大半は「洗うこと」と言われるほど、衛生は大事。',
-    '雑菌が残ったケグに詰めると、次のビールがすっぱくなったり濁ったりする。',
-    '本物はアルカリ洗剤で汚れを落とし、酸ですすぎ、最後に殺菌する。',
-  ],
+  cards: ['k_proc_clean', 'k_clean_vs_sanitize', 'k_clean_caustic', 'k_clean_acid', 'k_clean_beerstone', 'k_qc_infection'],
   start(c) {
     ctx = c; phase = 'scrub'; scrubT = 0; san = 0; holding = false; shine = 0; rubSpeed = 0;
     spots = [];

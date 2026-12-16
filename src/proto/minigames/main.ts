@@ -10,6 +10,13 @@ import { kegFill } from './games/kegfill';
 import { kegWash } from './games/kegwash';
 import { pour } from './games/pour';
 import { leak } from './games/leak';
+import CARDS from '../../data/knowledge-cards.json';
+
+type Card = { id: string; group: string; title: string; body: string; unlock: string };
+const ALL = CARDS as Card[];
+const byId = new Map(ALL.map((c) => [c.id, c]));
+// 作業場は上の帯（78）と案内（50）の下。指で隠れないよう、案内は上に置く
+const OY = 50;
 
 // ---- 調整値 ----
 const RESULT_TIME = 1.25; // 判定のあと次のラウンドまで（秒）
@@ -24,9 +31,9 @@ const dpr = Math.min(3, devicePixelRatio || 1);
 canvas.width = W * dpr; canvas.height = H * dpr;
 g.scale(dpr, dpr);
 
-type Save = { coins: number; best: Record<string, { perfect: number; combo: number }>; cards: Record<string, number> };
+type Save = { coins: number; best: Record<string, { perfect: number; combo: number }>; cards: Record<string, number>; owned: string[] };
 const SAVE_KEY = 'bw2-minigame-proto';
-let save: Save = { coins: 0, best: {}, cards: {} };
+let save: Save = { coins: 0, best: {}, cards: {}, owned: [] };
 try { const s = localStorage.getItem(SAVE_KEY); if (s) save = { ...save, ...JSON.parse(s) }; } catch { /* 保存できない環境 */ }
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* */ } };
 
@@ -40,7 +47,7 @@ let scene: Scene = 'menu';
 let cur: MiniGame | null = null;
 let phaseT = 0;
 let combo = 0, round = 0;
-let card: { title: string; body: string; t: number } | null = null;
+let card: { title: string; group: string; body: string; n: number; t: number } | null = null;
 let lastGrade: Grade | null = null;
 let t = 0;
 
@@ -73,12 +80,17 @@ const ctx: Ctx = {
       if (note) fx.pop(note, p.x, p.y + 46, 22, '#fff', 1.2, 12);
       if (combo >= 2) { setTimeout(() => sfx.combo(combo), 260); }
       b.combo = Math.max(b.combo, combo);
-      // 知識カード
+      // 知識カード：この作業のカードを順に。全部持っていたら、まだのカードからランダム
       if (perfect && (!save.cards[cur.id] || Math.random() < CARD_CHANCE)) {
-        const n = save.cards[cur.id] ?? 0;
-        save.cards[cur.id] = n + 1;
-        const body = cur.knowledge[n % cur.knowledge.length];
-        setTimeout(() => { card = { title: `知識カード：${cur?.name ?? ''}`, body, t: 0 }; sfx.card(); }, 600);
+        save.cards[cur.id] = (save.cards[cur.id] ?? 0) + 1;
+        const owned = new Set(save.owned);
+        let id = cur.cards.find((c) => !owned.has(c) && byId.has(c));
+        if (!id) { const rest = ALL.filter((c) => !owned.has(c.id)); if (rest.length) id = rest[(Math.random() * rest.length) | 0].id; }
+        const c = id ? byId.get(id) : undefined;
+        if (c) {
+          save.owned.push(c.id);
+          setTimeout(() => { card = { title: c.title, group: c.group, body: c.body, n: save.owned.length, t: 0 }; sfx.card(); }, 600);
+        }
       }
     }
     const value = Math.round(COIN[grade] * (grade === 'miss' ? 1 : 1 + Math.min(combo - 1, 9) * 0.1));
@@ -103,23 +115,23 @@ canvas.addEventListener('pointerdown', (e) => {
     if (x < 60 && scene !== 'menu') { sfx.tap(); toMenu(); return; }
     if (x > 330) { setMuted(!muted); sfx.tap(); return; }
   }
-  if (card && y > 560) { card = null; return; }
+  if (card && y > H - cardH) { card = null; return; }
   if (scene === 'menu') {
     const i = cardAt(x, y);
     if (i >= 0) { sfx.tap(); cur = GAMES[i]; scene = 'intro'; }
     return;
   }
   if (scene === 'intro') { sfx.tap(); startPlay(); return; }
-  if (scene === 'play') cur?.down?.(x, y);
+  if (scene === 'play') cur?.down?.(x, y - OY);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!pressed || scene !== 'play') return;
-  const [x, y] = pos(e); cur?.move?.(x, y);
+  const [x, y] = pos(e); cur?.move?.(x, y - OY);
 });
 const end = (e: PointerEvent) => {
   if (!pressed) return; pressed = false;
   if (scene !== 'play') return;
-  const [x, y] = pos(e); cur?.up?.(x, y);
+  const [x, y] = pos(e); cur?.up?.(x, y - OY);
 };
 canvas.addEventListener('pointerup', end);
 canvas.addEventListener('pointercancel', end);
@@ -180,7 +192,7 @@ function drawHud() {
   const bump = coinBump > 0 ? 1 + coinBump * 0.8 : 1;
   box(g, 64, 18, 146, 40, 20, '#2a1d16', undefined, 0);
   g.save(); g.translate(86, 38); g.scale(bump, bump); coinIcon(g, 0, 0, 14); g.restore();
-  fx.coinTarget = { x: 86, y: 38 };
+  fx.coinTarget = { x: 86, y: 38 - (scene === 'menu' ? 0 : OY) };
   text(g, shownCoins.toLocaleString(), 108, 39, 22, '#fff', 'left');
   if (scene === 'play' || scene === 'result') {
     box(g, 220, 18, 104, 40, 20, combo >= 2 ? C.red : '#2a1d16', undefined, 0);
@@ -193,13 +205,13 @@ function drawHud() {
   else { g.beginPath(); g.moveTo(362, 30); g.lineTo(372, 42); g.moveTo(372, 30); g.lineTo(362, 42); g.stroke(); }
 }
 
-function drawBottom() {
+function drawPrompt() {
   if (!cur) return;
-  g.fillStyle = '#3b2a20'; g.fillRect(0, 720, W, 80);
-  const s = scene === 'intro' ? 'タップではじめる' : cur.prompt();
-  box(g, 14, 736, W - 28, 52, 26, C.hopS, undefined, 0);
-  box(g, 14, 732, W - 28, 52, 26, C.hop, undefined, 4);
-  text(g, s, W / 2, 759, 20, '#fff');
+  g.fillStyle = '#3b2a20'; g.fillRect(0, 76, W, OY + 4);
+  const str = scene === 'intro' ? 'タップではじめる' : cur.prompt();
+  box(g, 14, 84, W - 28, 38, 19, C.hopS, undefined, 0);
+  box(g, 14, 80, W - 28, 38, 19, C.hop, undefined, 3.5);
+  text(g, str, W / 2, 99.5, 18, '#fff');
 }
 
 function drawIntro() {
@@ -218,22 +230,25 @@ function drawIntro() {
   g.restore();
 }
 
+let cardH = 0;
+function wrap(str: string, maxW: number, font: string) {
+  g.font = font; const out: string[] = []; let line = '';
+  for (const ch of str) { if (g.measureText(line + ch).width > maxW && line) { out.push(line); line = ''; } line += ch; }
+  if (line) out.push(line); return out;
+}
 function drawCard() {
   if (!card) return;
-  const k = Math.min(1, card.t / 0.25), y = 800 - k * 230;
-  const x = 18, w = W - 36, h = 200;
-  g.save();
+  const x = 18, w = W - 36;
+  const lines = wrap(card.body, w - 40, '700 16px system-ui');
+  const h = 116 + lines.length * 25; cardH = h + 24;
+  const k = Math.min(1, card.t / 0.25), e = 1 - (1 - k) ** 3, y = H - e * (h + 14);
   box(g, x, y + 5, w, h, 18, '#1e1510', undefined, 0);
   box(g, x, y, w, h, 18, '#fffaf0', undefined, 4);
   box(g, x, y, w, 42, 18, C.blue, undefined, 4);
-  text(g, card.title, W / 2, y + 21, 17, '#fff');
-  // 本文を折り返す
-  const words = [...card.body]; let line = '', ly = y + 70;
-  g.font = '700 16px system-ui';
-  for (const ch of words) { if (g.measureText(line + ch).width > w - 40) { plain(g, line, x + 20, ly, 16, INK, 'left'); line = ''; ly += 26; } line += ch; }
-  plain(g, line, x + 20, ly, 16, INK, 'left');
-  plain(g, 'タップで閉じる', W / 2, y + h - 18, 12, '#9a8a78');
-  g.restore();
+  text(g, `知識カード ${card.n}/${ALL.length}・${card.group}`, W / 2, y + 21, 15, '#fff');
+  plain(g, card.title, x + 20, y + 66, 20, INK, 'left', 900);
+  lines.forEach((l, i) => plain(g, l, x + 20, y + 98 + i * 25, 16, INK, 'left'));
+  plain(g, 'タップで閉じる', W - 34, y + h - 14, 11, '#9a8a78', 'right');
 }
 
 // ---- ループ ----
@@ -242,7 +257,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - prev) / 1000); prev = now; t += dt;
   fx.update(dt);
   if (coinBump > 0) coinBump -= dt;
-  if (card) { card.t += dt; if (card.t > 4.5) card = null; }
+  if (card) { card.t += dt; if (card.t > 8) card = null; }
   if ((scene === 'play' || scene === 'result') && cur) cur.update(dt);
   if (scene === 'result') {
     phaseT += dt;
@@ -253,14 +268,14 @@ function frame(now: number) {
   if (scene === 'menu') { drawMenu(); drawHud(); }
   else if (cur) {
     const [ox, oy] = fx.offset();
-    g.save(); g.beginPath(); g.rect(0, 78, W, 642); g.clip();
-    g.translate(ox, oy);
-    room(g, cur.room, 78, 720, cur.floorY);
+    g.save(); g.beginPath(); g.rect(0, 78 + OY, W, H - 78 - OY); g.clip();
+    g.translate(ox, oy + OY);
+    room(g, cur.room, 78, H - OY, cur.floorY);
     cur.draw(g, t);
+    fx.draw(g);
     g.restore();
     if (scene === 'intro') drawIntro();
-    drawBottom();
-    fx.draw(g);
+    drawPrompt();
     drawHud();
     if (lastGrade && scene === 'result') { /* 判定の文字は fx が出す */ }
     drawCard();
@@ -271,6 +286,6 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 
 // テスト用フック
-(window as unknown as { __mg: unknown }).__mg = { games: GAMES, get scene() { return scene; }, open(i: number) { cur = GAMES[i]; scene = 'intro'; }, start: startPlay };
+(window as unknown as { __mg: unknown }).__mg = { games: GAMES, get scene() { return scene; }, open(i: number) { cur = GAMES[i]; scene = 'intro'; }, start: startPlay, testCard(id: string) { const c = byId.get(id)!; card = { title: c.title, group: c.group, body: c.body, n: 1, t: 0 }; }, cards: ALL.length };
 void shape;
 export type { G };

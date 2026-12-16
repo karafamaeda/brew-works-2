@@ -23,11 +23,7 @@ const GX = 318, GY0 = 230, GY1 = 560;
 export const kegFill: MiniGame = {
   id: 'kegfill', name: 'ケグに詰める', finger: '長押し', room: 'cellar', floorY: 640,
   how: ['長押しでケグにビールを詰める', '右のメーターが満タンの線で離す', '音が高くなったら、そろそろ'],
-  knowledge: [
-    'ケグに詰めるときは泡を立てないのがコツ。泡が多いと中身が少なくなる。',
-    'ケグは先に炭酸ガスで中を満たしておく（空気＝酸素はビールの敵）。',
-    '本物の現場では、重さを量りながら詰めることが多い。',
-  ],
+  cards: ['k_pack_keg', 'k_pack_foam', 'k_pack_purge', 'k_pack_weight', 'k_pack_spear'],
   start(c) { ctx = c; level = 0; holding = false; done = false; holdT = 0; rate = rand(RATE_MIN, RATE_MAX); kegIn = 1; kegOut = 0; },
   prompt() { return done ? '…' : holding ? '満タンの線で離す！' : '長押しで詰める'; },
   down() { if (done || kegIn > 0.05) return; holding = true; snd = loop('fill'); buzz(10); },

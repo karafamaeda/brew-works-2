@@ -16,7 +16,8 @@ export interface MiniGame {
   room: Room;
   floorY: number;
   how: string[];
-  knowledge: string[];
+  /** この作業に関係する知識カードの id（src/data/knowledge-cards.json）。出す順 */
+  cards: string[];
   start(ctx: Ctx): void;
   update(dt: number): void;
   draw(g: G, t: number): void;

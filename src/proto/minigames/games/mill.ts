@@ -23,11 +23,7 @@ const MX = 195, BODY_Y = 250, MY = 660; // メーターの y
 export const mill: MiniGame = {
   id: 'mill', name: '粉砕', finger: '長押し', room: 'tile', floorY: 600,
   how: ['長押しでロールがせまくなる', 'メーターの緑で指を離す', '細かすぎると詰まる！'],
-  knowledge: [
-    '麦芽は粉にしすぎない。殻が残ると、あとでろ過するときの「フィルター」になる。',
-    '粗すぎると中のデンプンが出てこず、糖が取れない。ちょうどいい挽き具合が大事。',
-    '本物のミルは2本のロールのすき間（ギャップ）で挽き具合を決める。だいたい1mm前後。',
-  ],
+  cards: ['k_proc_mill', 'k_proc_mill_gap', 'k_proc_mill_stuck', 'k_malt_what', 'k_malt_base', 'k_proc_lauter'],
   start(c) {
     ctx = c; needle = 0; holding = false; done = false; holdT = 0; jam = 0; bucket = 0;
     center = rand(0.42, 0.78); grains = [];

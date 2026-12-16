@@ -26,3 +26,8 @@ node tools/inline-proto.mjs              # → dist-proto/minigames.html（1フ�
 - 調整値は各ファイルの先頭（`// ---- 調整値 ----`）。「もっと簡単に」はここを変える。
 - 共通：`draw.ts`（ふち付きの図形・部屋の背景・エフェクト）、`sfx.ts`（WebAudio 合成の効果音・長押し中の音・振動）、`main.ts`（メニュー・判定の演出・コイン・コンボ・知識カード）。
 - 判定はどれも純粋な関数（10章）。本編の `MiniGame` の形（土台スレッド）には、down/move/up を press-start/drag/press-end に読みかえる薄いつなぎで載せられる。
+
+## 知識カード
+- 正本は `docs/design/zukan.md` の 2章の表（115枚）。`node tools/cards-from-zukan.mjs` で `src/data/knowledge-cards.json` を作る。
+- 各ゲームの `cards` に関係するカードの id を並べる。パーフェクトで、まだ持っていないカードを順に出す（全部持っていたら残りからランダム）。
+- 何かを追加するときは、その知識カードも表に足す（決定 2026-12-16）。

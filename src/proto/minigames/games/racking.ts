@@ -32,11 +32,7 @@ function flowColor() {
 export const racking: MiniGame = {
   id: 'racking', name: 'おりびき', finger: '長押し', room: 'steel', floorY: 640,
   how: ['長押しでタンクの下のバルブが開く', 'ベージュの酵母が流れ出る', '金色のビールに変わったら離す！'],
-  knowledge: [
-    '発酵が終わると酵母はタンクの底（円すいの先）に沈む。これを抜くとビールが澄む。',
-    '抜いた酵母は元気なら次の仕込みに使える（リピッチ）。本物の醸造所でもやる。',
-    '酵母を残したままだと、時間がたつと酵母が分解して変な味が出ることがある。',
-  ],
+  cards: ['k_proc_rack', 'k_ferm_rack_color', 'k_ferm_cone', 'k_yeast_repitch', 'k_yeast_what', 'k_ferm_crash'],
   start(c) {
     ctx = c; holding = false; done = false; holdT = 0; change = rand(CHANGE_MIN, CHANGE_MAX); yeastLeft = 1; bucketY = 0; flowX = 0; blobs = []; tease = 0;
   },

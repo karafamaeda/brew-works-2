@@ -25,11 +25,7 @@ let leaks: Leak[] = [], spawnAt = 0, spawned = 0, clock = 0, done = false, puddl
 export const leak: MiniGame = {
   id: 'leak', name: 'トラブル：配管もれ', finger: 'タップ', room: 'pipes', floorY: 560,
   how: ['配管の継ぎ目から水がもれる', 'もれている所をすばやくタップ', '放っておくと床が水びたしに'],
-  knowledge: [
-    '醸造所の配管は、洗うたびに外して組み直す。パッキンがずれると、もれの原因に。',
-    '継ぎ目は「ヘルール」という金具とクランプで留めることが多い。',
-    '床がぬれていると雑菌が増える。醸造所の床は水はけが大事。',
-  ],
+  cards: ['k_trouble_gasket', 'k_trouble_clamp', 'k_trouble_floor', 'k_clean_cip'],
   start(c) { ctx = c; leaks = []; spawnAt = 0.7; spawned = 0; clock = 0; done = false; puddle = 0; reacts = []; missed = 0; },
   prompt() { return done ? '…' : 'もれている所をタップ！'; },
   down(x, y) {
