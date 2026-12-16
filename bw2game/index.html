@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#2e9e4f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Brew Works">
-<title>Brew Works</title>
+<meta name="apple-mobile-web-app-title" content="Brew Works 2">
+<title>Brew Works 2</title>
 <meta name="claude:search" content="A portrait mobile idle/incremental brewery game. Drag to move the brewer, carry malt, hops, yeast and adjuncts from shelves to the mill, kettle and fermenters, carry kegs to the cooler, and the taproom sells beer automatically. Grow from a garage homebrew to a mega factory with staff, recipes, combos, rush hours, VIP guests, daily goals, achievements and New Game+.">
 <style>
 :root{--g:#2e9e4f;--gd:#227a3c;--bg:#f4efe6;--ink:#2b2420;color-scheme:light}
@@ -119,6 +119,7 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
 #talk{position:absolute;top:6px;left:6px;right:6px;z-index:6;display:none;align-items:center;gap:8px;background:#fffaf0;border:3px solid #3a2e25;border-radius:14px;padding:8px 10px;box-shadow:0 4px 0 #3a2e25;font-size:14px;font-weight:800;color:#3a2e25;cursor:pointer}
 #talk.on{display:flex;animation:tk .25s ease-out}#talk i{flex:none;width:38px;height:38px;border-radius:50%;background:#f2c9a0 radial-gradient(circle at 35% 45%,#3a2e25 2.5px,transparent 3px),#f2c9a0;border:3px solid #3a2e25;box-shadow:inset 0 9px 0 #5a3a24}
 #talk span{flex:1;line-height:1.4}#talk em{font-style:normal;font-size:11px;color:#b0a090}
+#talk.on~#pins{top:84px}
 @keyframes tk{0%{transform:translateY(-12px);opacity:0}100%{transform:none;opacity:1}}
 #pins{position:absolute;top:8px;left:8px;right:84px;z-index:3;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}#pins .pn{background:#2b2420;color:#fff;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:800;display:flex;align-items:center;gap:4px;border:2px solid #3a2e25}#pins .pn.g{background:#ffd23f;color:#3a2e25}#pins .pn.t{background:#fffaf2;color:#3a2e25}#pins .pn svg{width:13px;height:13px}
 #combo{position:absolute;top:8px;right:8px;z-index:3;background:#fffaf2;border:2.5px solid #3a2e25;border-radius:12px;padding:3px 9px;font-weight:900;font-size:10px;display:none;pointer-events:none;text-align:center;line-height:1.1}
@@ -146,7 +147,7 @@ svg.i{width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
     <div class="row"><div id="coins"><span class="cn"></span><span id="cv_coins">0</span></div><span id="rate"></span><span id="save">💾</span><span id="stg"></span></div>
     <div id="flow"></div>
   </div>
-  <div id="stage"><canvas id="cv"></canvas><div id="combo"></div><div id="pins"></div><div id="talk"><i></i><span></span><em>▶</em></div></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="combo"></div><div id="talk"><i></i><span></span><em>▶</em></div><div id="pins"></div></div>
   <div id="mbox"><div id="mission"><span id="m_ic">🎯</span><span id="m_tx"></span><span class="rw" id="m_rw"></span></div></div>
   <div id="bar">
     <button class="bb" id="b_up">⬆️<span class="badge" id="bd_up"></span></button>
@@ -1112,8 +1113,8 @@ const titleNow=()=>{let t=null;for(const a of ACH)if(S.ach.includes(a[0]+a[1]))t
 
 /* ================= drawing ================= */
 const OUT='#3a2e25';
-function rr(x,y,w,h,r,fill,stroke){cx.beginPath();cx.roundRect(x,y,w,h,r);if(fill){cx.fillStyle=fill;cx.fill()}if(stroke){cx.strokeStyle=stroke===1?OUT:stroke;cx.lineWidth=stroke===1?2.5:2;cx.stroke()}}
-function ol(w=2.5){cx.strokeStyle=OUT;cx.lineWidth=w;cx.lineJoin='round';cx.stroke()}
+function rr(x,y,w,h,r,fill,stroke){cx.beginPath();cx.roundRect(x,y,w,h,r);if(fill){cx.fillStyle=fill;cx.fill()}if(stroke){cx.strokeStyle=stroke===1?OUT:stroke;cx.lineWidth=stroke===1?3.2:2.4;cx.stroke()}}
+function ol(w=3.2){cx.strokeStyle=OUT;cx.lineWidth=w;cx.lineJoin='round';cx.stroke()}
 function circ(x,y,r,fill){cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=fill;cx.fill()}
 function drawItem(it,x,y,s=1,rec){
  cx.save();cx.translate(x,y);cx.scale(s,s);
@@ -1186,7 +1187,9 @@ function drawMill(r,M=R.mill){const {x,y,w,h}=r;
  cx.fillStyle='#9aa3a8';cx.beginPath();cx.moveTo(x+8,y);cx.lineTo(x+w-8,y);cx.lineTo(x+w-20,y+26);cx.lineTo(x+20,y+26);cx.closePath();cx.fill();ol();
  rr(x+4,y+26,w-8,h-26,6,'#6f7a80',1);circ(x+w/2,y+52,11,'#4d565b');circ(x+w/2,y+52,4,'#c9d1d6');
  if(M.st==='run'){cx.save();cx.translate(x+w/2,y+52);cx.rotate(performance.now()/90);cx.fillStyle='#c9d1d6';cx.fillRect(-10,-2,20,4);cx.restore()}}
-function steelCyl(x,y,w,h,top){const g=cx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,'#aeb8bf');g.addColorStop(.45,'#eef2f4');g.addColorStop(1,'#9aa5ac');cx.fillStyle=g;cx.beginPath();cx.roundRect(x,y,w,h,[top?w/2:6,top?w/2:6,6,6]);cx.fill();ol()}
+function steelCyl(x,y,w,h,top){cx.beginPath();cx.roundRect(x,y,w,h,[top?w/2:6,top?w/2:6,6,6]);cx.fillStyle='#dfe5e8';cx.fill();flatShade(x,w);cx.fillStyle='rgba(255,255,255,.55)';cx.fillRect(x+w*.14,y+8,Math.max(3,w*.07),h-16);cx.beginPath();cx.roundRect(x,y,w,h,[top?w/2:6,top?w/2:6,6,6]);ol()}
+/* 今のパス（形）の右1/3を影色に。クリップして1段だけ */
+function flatShade(x,w,col='#aeb8bf'){cx.save();cx.clip();cx.fillStyle=col;cx.fillRect(x+w*.66,-1e5,w,2e5);cx.restore()}
 function drawFaucet(x,y){rr(x,y,10,5,2,'#8d979e',1);rr(x+6,y,4,10,2,'#8d979e',1);circ(x+3,y-2,3,'#3a8ee5')}
 function drawMash(r,M=R.mash){const {x,y,w,h}=r;rr(x+10,y+h-14,7,14,2,'#6f7a80',1);rr(x+w-17,y+h-14,7,14,2,'#6f7a80',1);steelCyl(x,y+10,w,h-22,false);rr(x-3,y+6,w+6,8,4,'#8d979e',1);
  if(M.batch){circ(x+w/2,y+40,12,'#d9a54a');cx.fillStyle=OUT;cx.fillRect(x+w/2-1,y+18,2,22)}drawFaucet(x+w+4,y+30)}
@@ -1195,10 +1198,10 @@ function drawKettle(r,tt,M=R.kettle){const {x,y,w,h}=r;const boil=M.st==='boil';
   rr(x+6,y+h-22,w-12,22,4,'#4d565b',1);if(boil)for(let i=0;i<4;i++){cx.fillStyle=i%2?'#3a8ee5':'#7cc4ff';cx.beginPath();cx.moveTo(x+18+i*20,y+h-22);cx.lineTo(x+24+i*20,y+h-34-Math.sin(tt*20+i)*3);cx.lineTo(x+30+i*20,y+h-22);cx.fill()}
   steelCyl(x+4,y+34,w-8,h-58,false);rr(x-6,y+48,12,8,3,'#59636a',1);rr(x+w-6,y+48,12,8,3,'#59636a',1);rr(x+2,y+28,w-4,10,5,'#c9d1d6',1);circ(x+w/2,y+26,5,'#59636a');
  }else{
-  cx.fillStyle='#7a4a22';rr(x+10,y+h-14,7,14,2,'#7a4a22',1);rr(x+w-17,y+h-14,7,14,2,'#7a4a22',1);rr(x+w/2-6,y-28,12,40,3,'#b5652b',1);
-  const g=cx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,'#a9582a');g.addColorStop(.4,'#e3a06a');g.addColorStop(1,'#9a4f24');
-  cx.fillStyle=g;cx.beginPath();cx.moveTo(x,y+h-14);cx.lineTo(x,y+38);cx.quadraticCurveTo(x,y+6,x+w/2,y+6);cx.quadraticCurveTo(x+w,y+6,x+w,y+38);cx.lineTo(x+w,y+h-14);cx.closePath();cx.fill();ol(3);
-  cx.fillStyle='#8f4a21';cx.fillRect(x+2,y+38,w-4,4);cx.beginPath();cx.ellipse(x+w*.32,y+24,9,6,0,0,7);cx.fillStyle='#c27a44';cx.fill();ol(2);
+  rr(x+10,y+h-14,7,14,2,'#6f7a80',1);rr(x+w-17,y+h-14,7,14,2,'#6f7a80',1);rr(x+w/2-6,y-28,12,40,3,'#c9d1d6',1);
+  const kp=()=>{cx.beginPath();cx.moveTo(x,y+h-14);cx.lineTo(x,y+38);cx.quadraticCurveTo(x,y+6,x+w/2,y+6);cx.quadraticCurveTo(x+w,y+6,x+w,y+38);cx.lineTo(x+w,y+h-14);cx.closePath()};
+  kp();cx.fillStyle='#dfe5e8';cx.fill();flatShade(x,w);kp();ol(3.5);
+  cx.fillStyle='#8d979e';cx.fillRect(x+2,y+38,w-4,4);cx.beginPath();cx.ellipse(x+w*.32,y+24,9,6,0,0,7);cx.fillStyle='#c9d1d6';cx.fill();ol(2.5);
   rr(x+w-18,y+50,7,46,3,'#fff4e0',1);const lv=M.st==='empty'?0:M.st==='wait'?.5:.8;cx.fillStyle='#d9a54a';cx.fillRect(x+w-16.5,y+50+46*(1-lv),4,Math.max(0,46*lv-2));
  }
  if(boil){for(let i=0;i<3;i++){const p=((tt*.8+i/3)%1);cx.globalAlpha=.6*(1-p);circ(x+w/2+Math.sin(tt*2+i)*6,y-(S.up.stage?30:0)-p*40,6+p*8,'#fff')}cx.globalAlpha=1}
