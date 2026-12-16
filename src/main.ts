@@ -8,7 +8,7 @@ import { makeRng } from './core/rng.ts';
 import { exportString, importString, loadFrom, saveTo, SAVE_KEY } from './core/save.ts';
 import { simulate, type SimOpts } from './core/sim.ts';
 import { createState, type GameState, type Grade, type Job } from './core/state.ts';
-import { tutAllows, tutDone, tutLine, tutStep, tutUi } from './core/tutorial.ts';
+import { tutAllows, tutDone, tutLine, tutLocked, tutStep, tutUi } from './core/tutorial.ts';
 import { BASE_RECIPE, INGREDIENTS, STYLES, styleById } from './data/tuning.ts';
 import type { StringKey } from './data/strings.ts';
 import { attachPointer, type GameInput } from './input/pointer.ts';
@@ -61,6 +61,7 @@ setLang(s.settings.lang);
 setMuted(!s.settings.sound);
 
 const cam = makeCamera(W, VIEW_H, WORLD_W, WORLD_H);
+cam.minY = -70; // 店の上に屋根のぶん。吹き出しの下にお客さんが見える
 cam.x = W; // 真ん中の列
 cam.y = WORLD_H - VIEW_H; // いちばん下（材料〜ブリューハウス）
 const ingGroup = (id: string) => INGREDIENTS.find((i) => i.id === id)?.group ?? 'malt';
@@ -173,7 +174,13 @@ function onInput(e: GameInput) {
   if (sheet || discover.length) { if (e.kind === 'tap') { const h = hitAt(e.x, e.y); if (h) { sfx.tap(); h.tap(); } else if (sheet && sheet !== 'recipe') closeSheet(); } return; }
   switch (e.kind) {
     case 'down': downOnUi = e.y < TOP || e.y > H - BOTTOM; break;
-    case 'tap': { const h = hitAt(e.x, e.y); if (h) h.tap(); break; }
+    case 'tap': {
+      const h = hitAt(e.x, e.y);
+      if (h) h.tap();
+      else if (say && clock < say.until) say = null; // ひとことはタップで消える
+      else if (!tutDone(s)) handle(tutUi(s, 'next')); // タップで次の説明へ
+      break;
+    }
     case 'drag': if (!downOnUi) panBy(cam, tutAllows(s, 'scrollH') ? e.dx : 0, tutAllows(s, 'scrollV') ? e.dy : 0); break;
     case 'drag-end':
       if (downOnUi) break;
@@ -290,7 +297,7 @@ function focusArea(id: string) {
   const y = ys[id];
   if (y === undefined) return;
   cam.tx = W;
-  cam.ty = Math.max(0, Math.min(WORLD_H - VIEW_H, y + 75 - VIEW_H / 2));
+  cam.ty = id === 'shop' ? -70 : Math.max(0, Math.min(WORLD_H - VIEW_H, y + 75 - VIEW_H / 2));
 }
 
 // ---------- セーブ ----------
@@ -374,7 +381,9 @@ function render() {
   const spot = spotRect();
   if (spot && !mg && !sheet && !discover.length) {
     drawSpot(g, spot, clock);
-    // 光らせた所しか押せない
+  }
+  if (spot && tutLocked(s) && !mg && !sheet && !discover.length) {
+    // 前半だけ：光らせた所しか押せない
     const keep = h.filter((x) => x.x < spot.x + spot.w + 10 && x.x + x.w > spot.x - 10 && x.y < spot.y + spot.h + 10 && x.y + x.h > spot.y - 10);
     h.length = 0; h.push(...keep);
   }

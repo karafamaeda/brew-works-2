@@ -40,6 +40,8 @@ export interface Tut {
   step: string;
   t: number; // その歩に入った時刻
   judged: number; // 判定の一言を出した回数（最初の3回だけ）
+  /** タップで進めた吹き出しの行 */
+  li?: number;
   /** 一度だけ出す一言（tip.*）を出したか */
   tips: string[];
 }
@@ -104,7 +106,7 @@ export function createState(seed: number, lang: Lang, skipTutorial = false): Gam
     jobs: [],
     nextJobId: 1,
     nextCustomer: 6,
-    tut: { step: skipTutorial ? 'end' : 'welcome', t: 0, judged: 0, tips: [] },
+    tut: { step: skipTutorial ? 'end' : 'welcome', t: 0, judged: 0, tips: [], li: 0 },
     stats: { done: { perfect: 0, good: 0, miss: 0 }, earned: 0, maxBusy: 0, left: 0, orders: 0 },
     recent: [],
     settings: { lang, easy: false, sound: true },

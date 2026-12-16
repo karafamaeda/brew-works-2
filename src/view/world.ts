@@ -359,7 +359,12 @@ export function drawEdgeArrows(f: WorldFrame) {
     const m = 30;
     const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (VIEW_H / 2 - m) / Math.abs(dy || 1e-6));
     let ax = cx + dx * k, ay = cy + dy * k;
-    for (const u of used) if (Math.hypot(u.x - ax, u.y - ay) < 44) { if (Math.abs(dx) > Math.abs(dy)) ay += 46; else ax += 56; }
+    // 上は醸造長の吹き出しと目標の帯があるので、少し下に出す
+    ay = Math.max(TOP + 96, Math.min(TOP + VIEW_H - 30, ay));
+    // 重なったら、重ならなくなるまでずらす
+    for (let tries = 0; tries < 8 && used.some((u) => Math.hypot(u.x - ax, u.y - ay) < 48); tries++) {
+      if (Math.abs(dx) > Math.abs(dy)) ay += 50; else ax += ax > W / 2 ? -54 : 54;
+    }
     used.push({ x: ax, y: ay });
     const u = urgency(s, j);
     const blink = u > 0.7 && Math.floor(f.now * 4) % 2 === 0;
@@ -380,6 +385,11 @@ export function drawWorld(f: WorldFrame, counts: Record<string, number>) {
   g.beginPath(); g.rect(0, TOP, W, VIEW_H); g.clip();
   g.translate(-Math.round(cam.x), TOP - Math.round(cam.y));
   const vis = (x: number, y: number, w: number, h: number) => x < cam.x + W && x + w > cam.x && y < cam.y + VIEW_H && y + h > cam.y;
+  // 屋根（店の上。吹き出しの下に店が来るように見られる）
+  if (cam.y < 0) {
+    g.fillStyle = '#2a1d16'; g.fillRect(0, cam.y, WORLD_W, -cam.y);
+    g.fillStyle = C.wall2; for (let x = 0; x < WORLD_W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 20, -18); g.lineTo(x + 40, 0); g.fill(); }
+  }
   // 真ん中
   if (vis(W, 0, W, 300)) drawTaproom(f);
   if (vis(W, rowY(3), W, ROW)) drawFridge(f);

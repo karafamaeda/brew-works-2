@@ -15,7 +15,7 @@ export const TUNING = {
   ordersPerKeg: Math.round(B.base.keg_L / B.base.cup_L / B.base.cups_per_group),
   /** 発酵（balance: base.ferm_sec = 90）。最初の2回はチュートリアルの短い値 */
   fermentSec: B.base.ferm_sec,
-  tutorialFermentSec: [15, 30],
+  tutorialFermentSec: [10, 20], // 試作：台本の 15秒・30秒より短く（サクサク）
   /** お客さんの来る間隔（秒）。試作：balance の計算（席6で約5.5秒）より少しゆっくり。手は空いてよい方針 */
   customerEverySec: [7, 13] as [number, number],
   /** 待ってくれる秒数。試作の値 */
@@ -49,7 +49,8 @@ export const INGREDIENTS: Ingredient[] = [
   { id: 'base_malt', group: 'malt', cost: 0, base: true },
   { id: 'bitter_hop', group: 'hop', cost: 0, base: true },
   { id: 'ale_yeast', group: 'yeast', cost: 0, base: true },
-  { id: 'caramel_malt', group: 'malt', cost: ing('caramel_malt').cost },
+  // 試作：台本6章「最初の3〜4杯で買える額」に合わせて 15,000 → 8,000
+  { id: 'caramel_malt', group: 'malt', cost: Math.min(8_000, ing('caramel_malt').cost) },
   { id: 'aroma_hop', group: 'hop', cost: ing('aroma_hop').cost },
   { id: 'roast_barley', group: 'malt', cost: ing('roast_barley').cost },
   { id: 'choc_malt', group: 'malt', cost: ing('choc_malt').cost },

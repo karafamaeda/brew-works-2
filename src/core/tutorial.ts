@@ -13,16 +13,18 @@ export interface TutStep {
   spot?: 'job:brew' | 'job:rack' | 'job:keg' | 'job:pour' | 'job:wash' | 'area:materials' | 'bar:zukan';
   /** カメラを寄せる区画 */
   focus?: string;
+  /** 光らせた所しか押せない（前半だけ。後半は光るだけで、ほかも押せる） */
+  lock?: boolean;
 }
 
 export const STEPS: TutStep[] = [
   { id: 'welcome', lines: ['tut.s01.1', 'tut.s01.2'], focus: 'brewhouse' },
-  { id: 'brew1', lines: ['tut.s02.1'], spot: 'job:brew', focus: 'brewhouse' },
+  { id: 'brew1', lines: ['tut.s02.1'], spot: 'job:brew', focus: 'brewhouse', lock: true },
   { id: 'ferm1', lines: ['tut.s05.3', 'tut.s06.1', 'tut.s06.2'] },
   { id: 'shop1', lines: ['tut.s06.3'] },
-  { id: 'arrow1', lines: ['tut.s06.4'], spot: 'job:rack' },
-  { id: 'keg1', lines: ['tut.s08.1'], spot: 'job:keg', focus: 'fermenter' },
-  { id: 'cust1', lines: ['tut.s08.2', 'tut.s09.c1', 'tut.s09.1'], spot: 'job:pour', focus: 'shop' },
+  { id: 'arrow1', lines: ['tut.s06.4'], spot: 'job:rack', lock: true },
+  { id: 'keg1', lines: ['tut.s08.1'], spot: 'job:keg', focus: 'fermenter', lock: true },
+  { id: 'cust1', lines: ['tut.s08.2', 'tut.s09.c1', 'tut.s09.1'], spot: 'job:pour', focus: 'shop', lock: true },
   { id: 'free1', lines: ['tut.s09.2', 'tut.s09.3'] },
   { id: 'wash1', lines: ['tut.s10.1', 'tut.s10.2'], spot: 'job:wash' },
   { id: 'buy1', lines: ['tut.s10.3', 'tut.s11.c1', 'tut.s11.1'], spot: 'area:materials' },
@@ -57,6 +59,7 @@ export const tutBuyable = (s: GameState, id: string) => tutDone(s) || id === 'ca
 function go(s: GameState, id: string, ev: GameEvent[]) {
   s.tut.step = id;
   s.tut.t = s.time;
+  s.tut.li = 0;
   if (id === 'cust1') {
     // 最初のお客さん。待ちゲージは減らない（tutorial.md S09）
     const job = { id: s.nextJobId++, kind: 'pour' as const, area: 'shop', slot: 2, born: s.time, deadline: s.time + 30, style: s.taps.find(Boolean)?.style ?? 'pale_ale', frozen: true };
@@ -72,8 +75,9 @@ function go(s: GameState, id: string, ev: GameEvent[]) {
 export function tutTick(s: GameState, ev: GameEvent[]) {
   const st = s.tut.step, dt = s.time - s.tut.t;
   if (st === 'welcome' && dt > 5) go(s, 'brew1', ev);
+  if (st === 'free1' && dt > 6 && s.stats.orders >= 3) go(s, 'wash1', ev);
   if (st === 'shop1' && s.jobs.some((j) => j.kind === 'rack')) go(s, 'arrow1', ev);
-  if (st === 'free1' && dt > 22) go(s, 'wash1', ev);
+  if (st === 'free1' && dt > 15) go(s, 'wash1', ev);
 }
 
 /** できごとで進む歩 */
@@ -99,15 +103,38 @@ export function tutOnEvent(s: GameState, evs: GameEvent[]) {
 }
 
 /** 画面側からのできごと（スクロールで店を見た、図鑑を閉じた、飛ばす） */
-export function tutUi(s: GameState, what: 'saw_shop' | 'zukan_closed' | 'skip'): GameEvent[] {
+export function tutUi(s: GameState, what: 'saw_shop' | 'zukan_closed' | 'skip' | 'next'): GameEvent[] {
   const ev: GameEvent[] = [];
-  if (what === 'saw_shop' && s.tut.step === 'ferm1' && s.time - s.tut.t > 2) go(s, 'shop1', ev);
+  // タップで次の吹き出しへ（サクサク進む。オーナー 2026-12-16）
+  if (what === 'next' && !tutDone(s)) {
+    const n = tutLines(s).length;
+    const cur = tutLineIndex(s);
+    if (cur < n - 1) s.tut.li = cur + 1;
+    else if (s.tut.step === 'welcome') go(s, 'brew1', ev);
+  }
+  if (what === 'saw_shop' && s.tut.step === 'ferm1' && tutLineIndex(s) >= 2) go(s, 'shop1', ev);
   if (what === 'zukan_closed' && s.tut.step === 'zukan') go(s, 'end', ev);
   if (what === 'skip' && !tutDone(s)) {
     if (at(s) < idx('wash1')) s.kegsClean++; // 戻ってくるはずだったケグ
     go(s, 'end', ev);
   }
   return ev;
+}
+
+const LINE_SEC = 3.2;
+
+function tutLines(s: GameState): StringKey[] {
+  const st = STEPS[at(s)];
+  if (!st) return [];
+  const lines = [...st.lines];
+  const cost = INGREDIENTS.find((x) => x.id === 'caramel_malt')!.cost;
+  if (st.id === 'buy1' && s.coins < cost && s.time - s.tut.t > 6) lines.push('tut.s11.2');
+  return lines;
+}
+/** 何行目か：時間がたつか、タップで進む */
+function tutLineIndex(s: GameState): number {
+  const n = tutLines(s).length;
+  return Math.min(n - 1, Math.max(s.tut.li ?? 0, Math.floor((s.time - s.tut.t) / LINE_SEC)));
 }
 
 /** 今の歩で出す吹き出し */
@@ -117,11 +144,12 @@ export function tutLine(s: GameState): StringKey | null {
   const dt = s.time - s.tut.t;
   if (st.id === 'end' && dt > 6) return null;
   if (st.id === 'busy2') return null;
-  const lines = [...st.lines];
-  const cost = INGREDIENTS.find((x) => x.id === 'caramel_malt')!.cost;
-  if (st.id === 'buy1' && s.coins < cost && dt > 9) lines.push('tut.s11.2');
+  const lines = tutLines(s);
   if (!lines.length) return null;
-  return lines[Math.min(lines.length - 1, Math.floor(dt / 3.2))];
+  return lines[tutLineIndex(s)];
 }
+
+/** 光らせた所しか押せないか */
+export const tutLocked = (s: GameState) => !!STEPS[at(s)]?.lock;
 
 export const tutStep = (s: GameState) => STEPS[at(s)];

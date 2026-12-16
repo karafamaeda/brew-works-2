@@ -44,7 +44,7 @@ test('1周：仕込み → 発酵 → おりびき（ペールエール発見）
   assert.ok(brew, 'brew job');
   complete(s, brew.id, 'perfect', { recipe: B, parts: ['perfect', 'good', 'perfect'] });
   assert.equal(s.tanks[0].phase, 'ferment');
-  assert.equal(s.tanks[0].dur, 15, 'tutorial ferment is short');
+  assert.equal(s.tanks[0].dur, 10, 'tutorial ferment is short');
   for (let i = 0; i < 160; i++) step(s, 0.1);
   const rack = s.jobs.find((j) => j.kind === 'rack')!;
   const ev = complete(s, rack.id, 'good');
@@ -97,12 +97,12 @@ test('自動プレイ：腕前50%で規模2まで25分以内', () => {
 test('仕入れ：チュートリアル中はカラメルだけ。お金が足りないと買えない', () => {
   const s = createState(3, 'ja');
   s.tut.step = 'buy1';
-  s.coins = 10_000;
+  s.coins = 5_000;
   assert.equal(buy(s, 'caramel_malt').length, 0);
   s.coins = 20_000;
   assert.equal(buy(s, 'caramel_malt').length, 1);
   assert.equal(s.tut.step, 'brew2');
-  assert.equal(s.coins, 5_000);
+  assert.equal(s.coins, 12_000);
 });
 
 test('セーブ：版2で書いて読める。版1（土台の仮ループ）は読まない', () => {
@@ -110,4 +110,24 @@ test('セーブ：版2で書いて読める。版1（土台の仮ループ）は
   step(s, 20);
   assert.deepEqual(deserialize(serialize(s, 1))!.state, s);
   assert.equal(deserialize(JSON.stringify({ v: 1, savedAt: 0, state: { v: 1 } })), null);
+});
+
+test('チュートリアル：タップで次の説明へ。はじめの挨拶はタップで仕込みへ', async () => {
+  const { tutUi, tutLine } = await import('../src/core/tutorial.ts');
+  const s = createState(1, 'ja');
+  step(s, 0.1);
+  assert.equal(tutLine(s), 'tut.s01.1');
+  tutUi(s, 'next');
+  assert.equal(tutLine(s), 'tut.s01.2');
+  tutUi(s, 'next');
+  assert.equal(s.tut.step, 'brew1');
+});
+
+test('チュートリアル：材料を買う歩では、光っていてもお客さんに注げる（詰まらない）', async () => {
+  const { tutLocked } = await import('../src/core/tutorial.ts');
+  const s = createState(1, 'ja');
+  s.tut.step = 'buy1';
+  assert.equal(tutLocked(s), false);
+  s.tut.step = 'brew1';
+  assert.equal(tutLocked(s), true);
 });

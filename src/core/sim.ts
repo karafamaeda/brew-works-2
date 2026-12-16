@@ -46,7 +46,7 @@ export function simulate(s: GameState, seconds: number, o: SimOpts = {}): SimRep
     if (s.tut.step === 'zukan' && s.time - s.tut.t > 6) tutUi(s, 'zukan_closed');
     if (o.shop !== false) {
       for (const ing of INGREDIENTS) if (!s.owned.includes(ing.id) && s.coins >= ing.cost + 20_000 && (s.tut.step === 'end' || ing.id === 'caramel_malt') && s.tut.step !== 'welcome') { buy(s, ing.id); mark('buy.' + ing.id); }
-      if (s.tut.step === 'buy1' && s.coins >= 15_000) buy(s, 'caramel_malt');
+      if (s.tut.step === 'buy1') buy(s, 'caramel_malt');
       if (canScaleUp(s)) { scaleUp(s); mark('scale.' + s.scale); }
     }
     if (s.tut.step === 'end') mark('tutorial.end');

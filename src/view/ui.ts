@@ -24,7 +24,8 @@ function wrap(g: G, str: string, maxW: number, size: number, weight = 700): stri
   const out: string[] = [];
   let line = '';
   for (const ch of str) {
-    if (g.measureText(line + ch).width > maxW && line) { out.push(line); line = ''; }
+    // 。、）などは行の頭に来ないよう、前の行に入れる（ぶら下げ）
+    if (g.measureText(line + ch).width > maxW && line && !'。、，．）」！？ー・'.includes(ch)) { out.push(line); line = ''; }
     line += ch;
   }
   if (line) out.push(line);
@@ -331,11 +332,11 @@ export function drawDiscover(g: G, style: string, bonus: number, k: number, big:
     const card = st ? cardById(st.card) : undefined;
     if (card) {
       const by = -ch / 2 + 280 + lines.length * 21;
-      box(g, -cw / 2 + 14, by, cw - 28, 70, 12, '#e7f0fb', undefined, 2.5);
+      box(g, -cw / 2 + 14, by, cw - 28, 82, 12, '#e7f0fb', undefined, 2.5);
       plain(g, card.title, -cw / 2 + 26, by + 16, 13, C.blueS, 'left', 900);
-      wrap(g, card.body, cw - 56, 11, 700).slice(0, 2).forEach((l, i) => plain(g, l, -cw / 2 + 26, by + 36 + i * 16, 11, INK, 'left', 700));
+      wrap(g, card.body, cw - 56, 11, 700).slice(0, 3).forEach((l, i) => plain(g, l, -cw / 2 + 26, by + 34 + i * 15, 11, INK, 'left', 700));
     }
-    if (bonus) { coinIcon(g, -70, ch / 2 - 28, 10); plain(g, t('discover.bonus', { v: fmt(bonus) }), 10, ch / 2 - 28, 15, C.greenS, 'center', 900); }
+    if (bonus) { const bt = t('discover.bonus', { v: fmt(bonus) }); g.font = font(15); const bw = g.measureText(bt).width; coinIcon(g, -bw / 2 - 6, ch / 2 - 28, 10); plain(g, bt, 10, ch / 2 - 28, 15, C.greenS, 'center', 900); }
   }
   g.restore();
   if (front && k > (big ? 1.4 : 0.8)) {

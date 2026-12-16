@@ -6,6 +6,8 @@ export interface Camera {
   tx: number | null; ty: number | null; // 飛び先
   viewW: number; viewH: number;
   worldW: number; worldH: number;
+  /** 上にどれだけはみ出して見られるか（醸造長の吹き出しの下に店が来るように） */
+  minY?: number;
 }
 
 export function makeCamera(viewW: number, viewH: number, worldW: number, worldH: number): Camera {
@@ -14,7 +16,7 @@ export function makeCamera(viewW: number, viewH: number, worldW: number, worldH:
 
 export function clampCam(c: Camera) {
   c.x = Math.max(0, Math.min(c.worldW - c.viewW, c.x));
-  c.y = Math.max(0, Math.min(Math.max(0, c.worldH - c.viewH), c.y));
+  c.y = Math.max(c.minY ?? 0, Math.min(Math.max(0, c.worldH - c.viewH), c.y));
 }
 
 export function panBy(c: Camera, dx: number, dy: number) {
@@ -37,7 +39,7 @@ export function snapColumn(c: Camera) {
 
 export function focusOn(c: Camera, wx: number, wy: number) {
   c.tx = Math.max(0, Math.min(c.worldW - c.viewW, Math.floor(wx / c.viewW) * c.viewW));
-  c.ty = Math.max(0, Math.min(Math.max(0, c.worldH - c.viewH), wy - c.viewH / 2));
+  c.ty = Math.max(c.minY ?? 0, Math.min(Math.max(0, c.worldH - c.viewH), wy - c.viewH / 2));
 }
 
 export function updateCam(c: Camera, dt: number) {
