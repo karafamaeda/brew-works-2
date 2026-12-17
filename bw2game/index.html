@@ -810,6 +810,8 @@ const pilotMustPick=r=>{const o={};for(const t of toks(r.must)){const a=t.split(
 const pilotItems=()=>{const o=new Set(['pale','bitter','y_us']);for(const r of pilotPool())for(const k of [...tokIds(r.must),...tokIds(r.nice)])o.add(k);return Object.keys(PI).filter(k=>o.has(k))};
 const pilotFee=()=>0; // 試作はお金がかからない（オーナー決定 2026-12-17）
 let pilotPick={pale:1,bitter:1,y_us:1};
+const pkKey=pk=>Object.keys(pk).filter(k=>pk[k]>0).sort().map(k=>k+(pk[k]>1?'+':'')).join(',');
+const triedTx=v=>v==='nofer'?L('発酵しなかった','Did not ferment'):v==='nomalt'?L('ビールにならなかった','Not a beer'):v==='nameless'?L('名もなきビール','A nameless beer'):v&&v.startsWith('fut:')?L('「'+N(recOf(v.slice(4)).n)+'」っぽい（まだ作れない）','"'+N(recOf(v.slice(4)).n)+'"-ish (not yet)'):v?N(recOf(v).n):'';
 function openPilot(){if(SIM)return;$('sh_pilot').classList.add('on');renderPilot()}
 function pilotTap(k){const g=PI[k][0],v=pilotPick[k]||0;
  if(g==='yeast'){for(const x in PI)if(PI[x][0]==='yeast')delete pilotPick[x];if(!v)pilotPick[k]=1}
@@ -821,12 +823,16 @@ function renderPilot(){const box=$('pl_list');const pl=R.pilot,busy=pl&&pl.t>0,f
  for(const [g,gn] of PG){const a=its.filter(k=>PI[k][0]===g);if(!a.length)continue;
   h+=`<div class="hd">${N(gn)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">`+a.map(k=>{const v=pilotPick[k]||0;return `<button class="chip pk${v?' on':''}${v>=2?' lots':''}" data-pk="${k}" ${busy?'disabled':''}>${N(PI[k].slice(1))}${v&&P3(g)?(v>=2?L('・たっぷり',' ×2'):L('・少し','')):''}</button>`}).join('')+`</div>`}
  if(pl&&pl.msg)h+=`<div class="it big"><div class="tx"><b>${esc(pl.msg)}</b>${pl.sub?`<span>${esc(pl.sub)}</span>`:''}</div></div>`;
+ {const tv=(S.pilotTried||{})[pkKey(pilotPick)];h+=`<div class="set" style="display:flex;gap:8px;align-items:center;font-size:13px"><span style="flex:1">${tv?'📒 '+L('この組み合わせ：','This mix: ')+'<b>'+esc(triedTx(tv))+'</b>':'🆕 '+L('まだ試していない組み合わせ','Not tried yet')}</span><button class="buy" id="pl_reset" style="min-width:0;padding:6px 12px;font-size:12px;background:#9aa3a8" ${busy?'disabled':''}>${L('リセット','Reset')}</button></div>`}
  h+=`<button class="buy" id="pl_go" style="width:100%;height:50px;font-size:16px;margin:4px 0 8px" ${busy||!lk.length||S.coins<fee?'disabled':''}>${busy?L('試作中… ','Brewing… ')+Math.ceil(pl.t)+'s':!lk.length?L('この規模のスタイルは全部見つけた！','All styles found for this scale!'):L('試作する（'+PILOT_T+'秒）','Brew a test ('+PILOT_T+'s)')}</button>`;
  h+=`<div class="hd">📝 ${L('まだ見つけていないスタイル','Styles to find')}（${lk.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.6">`+lk.map(r=>`<div style="margin:2px 0"><b>${esc(N(r.n))}</b>　<span style="color:#8a7a68">${L('決め手：','key: ')}${esc(tokName(keyTok(r)))}</span></div>`).join('')+`</div>`;
  const fd=pilotPool().filter(r=>r.id==='pale'||S.up['rec_'+r.id]);
  h+=`<div class="hd">✅ ${L('見つけたスタイル','Found')}（${fd.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.6">`+fd.map(r=>`<div style="margin:2px 0"><b>${esc(N(r.n))}</b>　<span style="color:#8a7a68">${esc(toks(r.must).map(tokName).join('・'))}</span></div>`).join('')+`</div>`;
+ {const tr=Object.entries(S.pilotTried||{}).reverse();if(tr.length)h+=`<div class="hd">📒 ${L('試した組み合わせ','Tried mixes')}（${tr.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.5">`+tr.map(([k,v])=>`<div data-tk="${esc(k)}" style="margin:3px 0;padding:6px 8px;background:#fff;border-radius:10px;cursor:pointer"><b style="color:${v==='nameless'||v==='nofer'||v==='nomalt'?'#9a8b78':'#3a2e25'}">${esc(triedTx(v))}</b><br><span style="color:#8a7a68">${esc(k.split(',').map(x=>N(PI[x.replace('+','')].slice(1))+(x.endsWith('+')?L('たっぷり','×2'):'')).join('・'))}</span></div>`).join('')+`</div>`}
  box.innerHTML=ico(h);
  box.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{pilotTap(b.dataset.pk);sfx.tap();renderPilot()});
+ box.querySelectorAll('[data-tk]').forEach(e=>e.onclick=()=>{if(R.pilot&&R.pilot.t>0)return;pilotPick={};for(const x of e.dataset.tk.split(','))pilotPick[x.replace('+','')]=x.endsWith('+')?2:1;sfx.tap();renderPilot();$('pl_go')&&$('pl_go').scrollIntoView({block:'center'})});
+ {const rs=$('pl_reset');if(rs)rs.onclick=()=>{pilotPick={};sfx.tap();renderPilot()}}
  const g=$('pl_go');if(g)g.onclick=()=>{const f=pilotFee();if(S.coins<f)return;S.coins-=f;R.pilot={pick:{...pilotPick},t:PILOT_T,msg:''};SND.se.ok();renderPilot()}}
 function stepPilot(dt){const pl=R.pilot;if(!pl||!(pl.t>0))return;const was=pl.t;pl.t-=dt;
  if(pl.t>0){if(!SIM&&$('sh_pilot').classList.contains('on')&&Math.ceil(pl.t)!==Math.ceil(was))renderPilot();return}
@@ -839,6 +845,7 @@ function stepPilot(dt){const pl=R.pilot;if(!pl||!(pl.t>0))return;const was=pl.t;
  else if(J.near){const sc=J.near.sc,r=J.near.r;pl.msg=L('おしい！「','So close to "')+N(r.n)+L('」に近い','"');
   pl.sub=sc.miss.length?tokName(sc.miss[0])+L('が足りないかも',' might be missing'):sc.extra&&sc.extra.length?N(PI[sc.extra[0]].slice(1))+L('が余計かも',' may not belong'):tokName(sc.bad)+L('は合わないかも',' does not fit');if(!SIM)SND.se.miss()}
  else{pl.msg=L('名もなきビールができた…。組み合わせを変えてみよう','A nameless beer… try another mix');if(!SIM)SND.se.miss()}
+ {S.pilotTried=S.pilotTried||{};delete S.pilotTried[pkKey(pk)];S.pilotTried[pkKey(pk)]=J.none?(J.none==='yeast'?'nofer':'nomalt'):J.best?(J.best.r.st>S.up.stage?'fut:':'')+J.best.r.id:'nameless'}
  if(!SIM){if($('sh_pilot').classList.contains('on'))renderPilot();else toast('⚗️ '+pl.msg)}}
 /* 醸造長の案内（最初の5分）。画面の上に出る。タップですぐ次へ、放っておくと3.6秒で次へ */
 let talkQ=[],talkTO=0;
@@ -1719,7 +1726,7 @@ function renderOther(){
  <div class="set">👀 ${L('簡易表示（積み荷を省略）','Simple view (fewer stacks)')}<span class="sp"><button id="s_simple" class="${S.simple?'on':''}">${S.simple?'ON':'OFF'}</button></span></div>
  <div class="set">📊 ${L('累計売上','Total sales')}<span class="sp">🪙 ${fmt(S.totalEarn)} · 🍺 ${fmt(S.sold)}</span></div>
  <div class="set">📖 ${L('遊び方','How to play')}<span class="sp"><button id="s_help">${L('見る','Show')}</button></span></div>
- <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 12:20</div>
+ <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 12:45</div>
  <div class="set">↩️ ${L('最初から','Restart')}<span class="sp"><button id="s_rst">${L('リセット','Reset')}</button></span></div>`;
  h+=`<div class="hd">📖 ${L('ガイド','Guide')}</div>`+guideHTML();
  $('list').innerHTML=ico(h);
