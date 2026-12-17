@@ -46,7 +46,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9e1d3;font-family:sy
 .badge.on{display:block}
 .sheet{position:fixed;inset:0;background:rgba(30,20,10,.45);display:none;z-index:10;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
-.chip.pk{display:inline-block!important;width:auto!important;flex:none;border:2px solid #3a2e25;background:#fff;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:900;color:#3a2e25}.chip.pk.on{background:#f5c542}
+.chip.pk{display:inline-block!important;width:auto!important;flex:none;border:2px solid #3a2e25;background:#fff;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:900;color:#3a2e25}.chip.pk.on{background:#f5c542}.chip.pk.lots{background:#e0952a;color:#fff}
 .panel{background:#fffaf2;width:100%;max-width:520px;height:84%;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden}
 .ph{display:flex;align-items:center;padding:12px 12px 8px;font-weight:900;font-size:17px}
 .ph button{margin-left:auto;border:none;background:#eee3d2;border-radius:50%;width:38px;height:38px;font-size:18px;color:#5a4d3e}
@@ -232,22 +232,66 @@ const ZONES=[['malt',20,860],['hop',200,860],['yeast',380,860],['adj',35,1060]];
 const CELL=56, ACELL=64;
 const SNm=it=>ITEMS[it]?N(ITEMS[it].sn||ITEMS[it].n):'';
 const TOn=it=>({mill:L('ミル','mill'),kettle:L('ケトル','kettle'),tank:L('発酵タンク','fermenter')})[ITEMS[it].to];
-/* レシピ（♾️永久）：mult=1杯の単価倍率、ft=発酵時間倍率、st=必要ステージ */
-const RECIPES=[
- {id:'pale',n:['ペールエール','Pale Ale'],col:'#e9b23c',mult:1,ft:1,cost:0,st:0,mill:{malt:4},kettle:{hop:2},tank:{yeast:1}},
- {id:'stout',n:['スタウト','Stout'],col:'#2a1a12',mult:1.35,ft:1.1,cost:250000,st:0,mill:{malt:4,roast:1},kettle:{hop:2},tank:{yeast:1}},
- {id:'wheat',n:['ヴァイツェン','Hefeweizen'],col:'#f3cf6a',mult:1.5,ft:1,cost:4e6,st:1,mill:{malt:2,wheat:2},kettle:{hop:1},tank:{yeast:1}},
- {id:'lager',n:['ピルスナー','Pilsner'],col:'#f6dd5e',mult:1.7,ft:1.4,cost:1.2e7,st:1,mill:{malt:4},kettle:{hop:2},tank:{lyeast:1}},
- {id:'ipa',n:['IPA','IPA'],col:'#e0952a',mult:2.2,ft:1.2,cost:3.5e7,st:1,mill:{malt:4},kettle:{hop:2,aroma:2},tank:{yeast:1}},
- {id:'sour',n:['サワーエール','Sour Ale'],col:'#f08aa0',mult:2.6,ft:1.3,cost:1e9,st:2,mill:{malt:2,wheat:2},kettle:{hop:1},tank:{lacto:1,yeast:1}},
- {id:'milk',n:['ミルクスタウト','Milk Stout'],col:'#3b2618',mult:2.9,ft:1.1,cost:2.5e9,st:2,mill:{malt:4,roast:1},kettle:{hop:2,lactose:1},tank:{yeast:1}},
- {id:'coffee',n:['コーヒースタウト','Coffee Stout'],col:'#24150d',mult:3.3,ft:1.2,cost:6e9,st:2,mill:{malt:4,roast:1},kettle:{hop:2},tank:{yeast:1,coffee:1}},
- {id:'maple',n:['メープルポーター','Maple Porter'],col:'#5b2e14',mult:3.6,ft:1.2,cost:1.5e11,st:3,mill:{malt:4,roast:1},kettle:{hop:2,maple:1},tank:{yeast:1}},
- {id:'coconut',n:['ココナッツポーター','Coconut Porter'],col:'#4d2a17',mult:4,ft:1.3,cost:5e11,st:3,mill:{malt:4,roast:1},kettle:{hop:2},tank:{yeast:1,coconut:1}},
- {id:'pastry',n:['ペストリースタウト','Pastry Stout'],col:'#1e110a',mult:5,ft:1.5,cost:1.5e12,st:3,mill:{malt:4,roast:2},kettle:{hop:2,lactose:1},tank:{yeast:1,vanilla:1,cacao:1}},
- {id:'pistachio',n:['ピスタチオサワー','Pistachio Sour'],col:'#b5d48a',mult:5.8,ft:1.5,cost:4e14,st:4,mill:{malt:2,wheat:2},kettle:{hop:1,lactose:1},tank:{lacto:1,yeast:1,pistachio:1}},
- {id:'ba',n:['バレルエイジドスタウト','Barrel-aged Stout'],col:'#3a1606',mult:7.5,ft:4,cost:2e15,st:4,mill:{malt:4,roast:2},kettle:{hop:2},tank:{yeast:1}},
+/* レシピ（♾️永久）：mult=1杯の単価倍率、ft=発酵時間倍率、st=必要ステージ。
+   本番の仕込みは今まで通りシンプルな材料（p）。試作醸造所では細かい材料で判定（must/nice/ng）。
+   トークン：x=少し以上 / x+=たっぷり / x-=少しだけ / a|b=どれか */
+const STY=[
+// id, 日本語, English, 色, st, 倍率, 値段, 本番の材料, 必須, あると良い, ダメ
+['pale','ペールエール','Pale Ale','#e9b23c',0,1,0,'m:malt4;k:hop2;t:yeast1','pale bitter citrus- y_us','soft','citrus+ tropical+ roastb choc'],
+['blonde','ブロンドエール','Blonde Ale','#f2cf5a',0,1.08,2e4,'m:malt4;k:hop1;t:yeast1','pale|pils bitter y_us','soft noble-','citrus tropical'],
+['amber','アンバーエール','Amber Ale','#c9762c',0,1.15,3e4,'m:malt5;k:hop2;t:yeast1','pale crystal y_us','bitter citrus-','choc roastb'],
+['kolsch','ケルシュ','Kölsch','#f4d870',0,1.2,4e4,'m:malt4;k:hop1;t:yeast1','pils noble- y_kol','cold soft',''],
+['bitter','ビター（ESB）','ESB','#c58a3a',0,1.25,5e4,'m:malt4;k:hop2;t:yeast1','pale crystal- ukhop y_uk','hard bitter',''],
+['brown','ブラウンエール','Brown Ale','#7a4522',0,1.3,6e4,'m:malt4,roast1;k:hop1;t:yeast1','pale crystal choc- y_uk','ukhop bitter','citrus+'],
+['stout','スタウト','Stout','#2a1a12',0,1.35,7e4,'m:malt4,roast1;k:hop2;t:yeast1','pale roastb y_uk','bitter ukhop hard',''],
+['porter','ポーター','Porter','#3e2416',0,1.4,8e4,'m:malt4,roast1;k:hop1;t:yeast1','pale choc y_uk','crystal- bitter ukhop',''],
+['oatmeal','オートミールスタウト','Oatmeal Stout','#2e1d14',0,1.45,1e5,'m:malt4,roast1;k:hop2;t:yeast1','pale roastb oats y_uk','bitter choc',''],
+['wheat','ヴァイツェン','Hefeweizen','#f3cf6a',1,1.5,4e6,'m:malt2,wheat2;k:hop1;t:yeast1','wheat+ y_wz','pils pale noble- bitter-','citrus+ tropical+'],
+['rice','ライスラガー','Rice Lager','#f7e7a0',1,1.55,5e6,'m:malt4;k:hop1;t:lyeast1','pils rice y_lag','cold soft noble-',''],
+['helles','ヘレス','Helles','#f5db6a',1,1.6,7e6,'m:malt4;k:hop1;t:lyeast1','pils noble- y_lag cold','munich- soft','bitter+'],
+['vienna','ウィンナーラガー','Vienna Lager','#c8702e',1,1.65,9e6,'m:malt5;k:hop1;t:lyeast1','vienna y_lag cold','noble pils','roastb'],
+['lager','ピルスナー','Pilsner','#f6dd5e',1,1.7,1.2e7,'m:malt4;k:hop2;t:lyeast1','pils noble+ y_lag cold','soft bitter',''],
+['marzen','メルツェン','Märzen','#d0822e',1,1.75,1.4e7,'m:malt5;k:hop2;t:lyeast1','munich vienna y_lag cold','pils noble-','roastb'],
+['wit','ウィットビア','Witbier','#f6ecc0',1,1.8,1.6e7,'m:malt2,wheat2;k:hop1,aroma1;t:yeast1','wheat spice y_be','oats pils noble-','roastb'],
+['dweizen','ドゥンケルヴァイツェン','Dunkelweizen','#8a5226',1,1.85,1.8e7,'m:malt1,wheat2,roast1;k:hop1;t:yeast1','wheat+ munich|choc- y_wz','noble-',''],
+['schwarz','シュバルツ','Schwarzbier','#2b1a10',1,1.9,2e7,'m:malt4,roast1;k:hop2;t:lyeast1','pils choc|roastb y_lag','cold noble','choc+ roastb+'],
+['dunkel','デュンケル','Dunkel','#6a3a1c',1,1.95,2.3e7,'m:malt4,roast1;k:hop1;t:lyeast1','munich+ choc- y_lag','cold noble-','citrus'],
+['rauch','ラオホ','Rauchbier','#7a3e1c',1,2,2.6e7,'m:malt4,roast1;k:hop2;t:lyeast1','smoke y_lag','munich vienna cold noble-',''],
+['yuzu','ゆずエール','Yuzu Ale','#f4d24a',1,2.05,2.8e7,'m:malt2,wheat2;k:hop1,aroma1;t:yeast1','pale|wheat yuzu','y_us y_kol bitter- pils','roastb'],
+['session','セッションIPA','Session IPA','#ecb54a',1,2.1,3e7,'m:malt3;k:hop1,aroma2;t:yeast1','pale- citrus+|tropical+ dryhop y_us','soft bitter-','pale+'],
+['ipa','IPA','IPA','#e0952a',1,2.2,3.5e7,'m:malt4;k:hop2,aroma2;t:yeast1','pale citrus+ y_us','bitter hard dryhop crystal-',''],
+['kveik','クヴェイクIPA','Kveik IPA','#e8a838',2,2.3,1.2e8,'m:malt4;k:hop1,aroma2;t:yeast1','pale y_kv citrus|tropical','dryhop bitter',''],
+['ryeipa','ライIPA','Rye IPA','#c98a3a',2,2.35,1.6e8,'m:malt4,wheat1;k:hop2,aroma2;t:yeast1','rye citrus+','pale y_us dryhop bitter',''],
+['saison','セゾン','Saison','#e9c35a',2,2.4,2e8,'m:malt4;k:hop2;t:yeast1','pils y_sa','rye spice hard noble wheat',''],
+['blackipa','ブラックIPA','Black IPA','#21140c',2,2.45,3e8,'m:malt4,roast1;k:hop2,aroma2;t:yeast1','pale choc- citrus+ y_us','dryhop bitter',''],
+['hazy','ヘイジーIPA','Hazy IPA','#f2c15a',2,2.5,5e8,'m:malt3,wheat2;k:hop1,aroma3;t:yeast1','pale oats|wheat citrus+|tropical+ dryhop','soft y_us y_uk',''],
+['bblonde','ベルジャンブロンド','Belgian Blonde','#f0c64a',2,2.55,7e8,'m:malt5;k:hop1;t:yeast1','pils y_be candi-','noble',''],
+['sour','ベルリナーヴァイセ','Berliner Weisse','#f08aa0',2,2.6,1e9,'m:malt2,wheat2;k:hop1;t:lacto1,yeast1','wheat lacto','pils y_us y_uk y_kol','bitter+ citrus+'],
+['gose','ゴーゼ','Gose','#efd98a',2,2.7,1.3e9,'m:malt2,wheat2;k:hop1;t:lacto1,yeast1','wheat lacto salt spice','pils y_us y_uk',''],
+['dubbel','デュッベル','Dubbel','#7a3416',2,2.75,1.7e9,'m:malt5,roast1;k:hop1;t:yeast1','pale crystal candi y_be','munich',''],
+['milk','ミルクスタウト','Milk Stout','#3b2618',2,2.9,2.5e9,'m:malt4,roast1;k:hop2,lactose1;t:yeast1','pale roastb lactose y_uk','bitter choc',''],
+['dipa','ダブルIPA','Double IPA','#d88a22',2,3,3e9,'m:malt6;k:hop3,aroma3;t:yeast1','pale+ citrus+ bitter+ y_us','dryhop hard crystal-',''],
+['tripel','トリペル','Tripel','#f2c440',2,3.1,4e9,'m:malt6;k:hop2;t:yeast1','pils+ candi y_be','noble',''],
+['fsour','フルーツサワー','Fruit Sour','#d8486a',2,3.2,5e9,'m:malt2,wheat2;k:hop1;t:lacto1,yeast1','wheat|pils lacto fruit','y_us y_uk pils',''],
+['coffee','コーヒースタウト','Coffee Stout','#24150d',2,3.3,6e9,'m:malt4,roast1;k:hop2;t:yeast1,coffee1','pale roastb|choc coffee','y_uk y_us lactose bitter',''],
+['maple','メープルポーター','Maple Porter','#5b2e14',3,3.6,1.5e11,'m:malt4,roast1;k:hop2,maple1;t:yeast1','pale choc maple y_uk','crystal- bitter',''],
+['scotch','スコッチエール','Scotch Ale','#8a3a18',3,3.7,2e11,'m:malt6,roast1;k:hop1;t:yeast1','pale+ crystal+ y_uk','smoke- bitter-','citrus bitter+'],
+['baltic','バルティックポーター','Baltic Porter','#2a160c',3,3.8,2.5e11,'m:malt6,roast2;k:hop2;t:lyeast1','pale+ choc y_lag cold','roastb- munich crystal-',''],
+['bock','ボック','Bock','#a4521e',3,3.85,3e11,'m:malt6;k:hop2;t:lyeast1','pils+ munich+ y_lag cold','noble-',''],
+['coconut','ココナッツポーター','Coconut Porter','#4d2a17',3,4,5e11,'m:malt4,roast1;k:hop2;t:yeast1,coconut1','pale choc coconut y_uk','vanilla bitter',''],
+['doppel','ドッペルボック','Doppelbock','#7a3214',3,4.2,7e11,'m:malt7,roast1;k:hop2;t:lyeast1','pils+ munich+ crystal y_lag cold','noble-',''],
+['imperial','インペリアルスタウト','Imperial Stout','#160c06',3,4.4,9e11,'m:malt6,roast2;k:hop3;t:yeast1','pale+ roastb+ y_uk','choc bitter ukhop',''],
+['barley','バーレイワイン','Barleywine','#9a4a1c',3,4.6,1.1e12,'m:malt7;k:hop3;t:yeast1','pale+ crystal ukhop y_uk','bitter barrel',''],
+['quad','クアドルペル','Quadrupel','#5a2410',3,4.8,1.3e12,'m:malt7,roast1;k:hop2;t:yeast1','pale+ crystal candi+ y_be','munich',''],
+['pastry','ペストリースタウト','Pastry Stout','#1e110a',3,5,1.5e12,'m:malt4,roast2;k:hop2,lactose1;t:yeast1,vanilla1,cacao1','pale+ roastb+ lactose vanilla|coconut|maple','cacao choc y_uk y_us',''],
+['pistachio','ピスタチオサワー','Pistachio Sour','#b5d48a',4,5.8,4e14,'m:malt2,wheat2;k:hop1,lactose1;t:lacto1,yeast1,pistachio1','wheat lacto pistachio lactose','pils y_us vanilla',''],
+['lambic','ランビック','Lambic','#e8c05a',4,6.2,8e14,'m:malt3,wheat3;k:hop1;t:lacto1,yeast1','pils wheat aged brett barrel','lacto','bitter+ citrus'],
+['kriek','クリーク','Kriek','#b8243e',4,6.8,1.2e15,'m:malt3,wheat3;k:hop1;t:lacto1,yeast1','pils wheat aged brett barrel fruit','lacto','bitter+ citrus'],
+['ba','バレルエイジドスタウト','Barrel-aged Stout','#3a1606',4,7.5,2e15,'m:malt4,roast2;k:hop2;t:yeast1','','',''],
 ];
+const RFT={stout:1.1,lager:1.4,ipa:1.2,sour:1.3,milk:1.1,coffee:1.2,maple:1.2,coconut:1.3,pastry:1.5,pistachio:1.5,ba:4,helles:1.4,rice:1.3,vienna:1.4,marzen:1.4,schwarz:1.4,dunkel:1.4,rauch:1.4,baltic:1.5,bock:1.5,doppel:1.6,imperial:1.5,barley:1.6,quad:1.5,tripel:1.3,lambic:2.5,kriek:2.5,dipa:1.3,gose:1.3,fsour:1.3};
+const parseP=s=>{const o={mill:{},kettle:{},tank:{}};for(const part of s.split(';')){const [z,l]=part.split(':');const t={m:'mill',k:'kettle',t:'tank'}[z];for(const x of l.split(',')){const m=x.match(/^([a-z]+)(\d+)$/);o[t][m[1]]=+m[2]}}return o};
+const RECIPES=STY.map(([id,ja,en,col,st,mult,cost,p,must,nice,ng])=>({id,n:[ja,en],col,mult,ft:RFT[id]||1,cost,st,...parseP(p),must,nice,ng}));
 /* 強化：cost = base × g^Lv（reset:1 はステージごと＝値段にステージ倍率がかかり、ステージ移行で0に戻る） */
 const UPS=[
  {id:'stage',tab:'equip',ic:'🏭',max:4},
@@ -265,7 +309,7 @@ const UPS=[
  {id:'btype',tab:'equip',ic:'🪵',max:10,base:3e5,g:2.2,reset:1,room:'barrel'},
  {id:'oboard',tab:'equip',ic:'📋',max:10,base:6e4,g:2.4,reset:1,room:'dock'},
  {id:'oreward',tab:'equip',ic:'💎',max:30,base:4e4,g:1.9,reset:1,room:'dock'},
- ...RECIPES.slice(1).map((r,i)=>({id:'rec_'+r.id,tab:'brew',ic:'🍺',max:1,base:r.cost,g:1,rec:r.id,prev:i?'rec_'+RECIPES[i].id:null,st:r.st})),
+ ...RECIPES.slice(1).map((r,i)=>({id:'rec_'+r.id,tab:'brew',ic:'🍺',max:1,base:r.cost,g:1,rec:r.id,prev:null,st:r.st})),
  {id:'bar',tab:'sales',ic:'🍻',max:12,base:30000,g:3.2,reset:1},
  {id:'seats',tab:'sales',ic:'🪑',max:50,base:8000,g:1.75,reset:1},
  {id:'pour',tab:'sales',ic:'🍺',max:8,base:10000,g:1.8,reset:1},
@@ -687,6 +731,9 @@ function coinRain(n){if(SIM)return;for(let i=0;i<n&&flyers.length<140;i++){const
 function flash(){if(SIM)return;const e=$('flash');e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
 /* ===== 知識カード（BW2 から：116枚。正本は docs/design/zukan.md → src/data/knowledge-cards.json） ===== */
 const KCARDS=[["k_malt_what","麦芽","麦芽ってなに？","大麦を水につけて少し芽を出させ、乾かしたもの。芽を出すときに、でんぷんを糖に変える酵素ができる。"],["k_malt_base","麦芽","ベースモルト","ビールの糖のほとんどを生む土台の麦芽。色は淡く、パンやクラッカーの香り。"],["k_malt_caramel","麦芽","カラメルモルト","粒の中で糖をカラメルにした麦芽。酵母が食べにくい甘さとコク、琥珀色がつく。"],["k_malt_chocolate","麦芽","チョコレートモルト","高温で焙煎した麦芽。チョコやコーヒーの香りと、こげ茶色がつく。"],["k_malt_roast","麦芽","ローストバーレイ","麦芽にしない大麦を焦がしたもの。スタウトの黒さと、コーヒーのような乾いた香ばしさのもと。"],["k_malt_color","麦芽","色は麦芽で決まる","ビールの色は、ほぼ麦芽の焼き具合で決まる。少し入れるだけでも色は大きく変わる。"],["k_malt_wheat_oats","麦芽","小麦とオーツ","たんぱく質が多く、泡もちとにごり、なめらかな口当たりを生む。ヴァイツェンやヘイジーIPAのカギ。"],["k_malt_munich","麦芽","ミュンヘンモルト","少し高い温度で乾かした麦芽。パンの耳のような香ばしさとコクが出る。"],["k_hop_what","ホップ","ホップってなに？","アサ科のつる草の花（毬花）。苦味と香りをつけ、雑菌を増えにくくする。"],["k_hop_alpha","ホップ","苦味はゆでて出る","ホップの「アルファ酸」は、煮沸で溶けて苦くなる。長くゆでるほど苦い。苦さの単位がIBU。"],["k_hop_timing","ホップ","入れる時間で役目が変わる","煮沸の最初に入れると苦味、最後に入れると香り。香りは熱で飛びやすい。"],["k_hop_dryhop","ホップ","ドライホップ","発酵中のタンクにホップを入れること。苦味はほとんど増えず、香りだけがぐっと増える。"],["k_hop_pellet","ホップ","ペレット","ホップを粉にして固めた粒。保存しやすく、香りが出やすい。いまの醸造所の主流。"],["k_hop_fresh","ホップ","フレッシュホップ","乾かさない生のホップ。傷みやすいので収穫してすぐ使う。青々とした香り。"],["k_hop_aged","ホップ","エイジドホップ","何年も寝かせて香りを飛ばしたホップ。香りではなく、雑菌よけの力だけを使う。"],["k_yeast_what","酵母・微生物","酵母ってなに？","糖を食べて、アルコールと炭酸ガスを出す小さな生き物。香りもたくさん作る。"],["k_ale_vs_lager","酵母・微生物","エールとラガー","エール酵母は15〜22℃くらいで発酵し、フルーティー。ラガー酵母は10℃前後でゆっくり発酵し、すっきり。"],["k_yeast_lager","酵母・微生物","ラガーリング","ラガーは発酵のあと0℃近くで数週間寝かせる。これで味がまとまり、キレが出る。"],["k_yeast_weizen","酵母・微生物","バナナとクローブ","ヴァイツェン酵母は、バナナ（エステル）とクローブ（フェノール）の香りを出す。材料には入っていない香り。"],["k_yeast_belgian","酵母・微生物","ベルギー酵母","コショウのようなスパイス感とフルーツの香りを出す。よく食べて辛口に仕上がる。"],["k_yeast_lacto","酵母・微生物","乳酸菌","糖を食べて乳酸を作る菌。ヨーグルトのようなさわやかな酸味のもと。"],["k_yeast_brett","酵母・微生物","ブレット（野生酵母）","ブレタノマイセス。時間をかけて納屋や革のような独特の香りを出す。ふつうのビールでは嫌われ者。"],["k_yeast_repitch","酵母・微生物","酵母は使い回せる","発酵後に底にたまった酵母は、次の仕込みに使える。元気な株を育てるのも醸造士の仕事。"],["k_water_what","水","ビールの9割は水","水にとけたミネラルが、苦味の感じ方や麦芽の味わいを変える。"],["k_water_sulfate","水","石膏でキリッと","硫酸塩（SO4）が多いと苦味がキリッと乾く。IPA向き。SO4:Cl を2:1以上にすることが多い。"],["k_water_chloride","水","塩化カルシウムでまろやか","塩化物（Cl）が多いと、口当たりが丸く甘く感じる。ヘイジーIPAやスタウト向き。"],["k_water_soft","水","やわらかい水","ミネラルがとても少ない水。ピルゼンの水が有名で、淡くやさしいラガーに向く。"],["k_water_burton","水","硬い水の町","英国バートン・オン・トレントの水は硫酸塩がとても多い。ここのペールエールの苦味は評判になった。"],["k_adj_spice","副原料","スパイスとピール","ウィットビアにはコリアンダーとオレンジの皮。ホップが広まる前は、薬草でビールに香りをつけていた。"],["k_adj_sugar","副原料","糖で軽く強く","砂糖は酵母がほぼ全部食べる。度数は上がるのに、体は軽くなる。ベルギーの強いエールの技。"],["k_adj_lactose","副原料","ラクトース","牛乳の糖。ビール酵母は食べられないので、甘さとコクが残る。"],["k_adj_coffee","副原料","コーヒーは後から","煮ると苦く雑な味になりやすい。発酵後や冷たい状態で合わせると香りがきれいに残る。"],["k_adj_fruit","副原料","フルーツ","果物の糖も酵母が食べる。香りを残すには発酵の後半に入れるのがコツ。"],["k_proc_mill","工程","粉にしすぎない","ミルは麦芽を「割る」だけ。殻が残ると、あとでろ過の層になる。"],["k_proc_mash","工程","糖化（マッシュ）","砕いた麦芽をお湯（62〜68℃くらい）にひたすと、酵素がでんぷんを糖に変える。温度で甘さが変わる。"],["k_proc_boil","工程","煮沸","麦汁を60〜90分ゆでる。殺菌し、ホップの苦味を出し、いやな香りを飛ばす。"],["k_proc_whirlpool","工程","ワールプール","麦汁をうずまきにして、ホップかすを真ん中に集める。ここでホップを入れると香りが強く残る。"],["k_proc_chill","工程","すばやく冷やす","熱い麦汁はすぐ酵母が働ける温度まで冷やす。ゆっくりだと雑菌が増えやすい。"],["k_proc_rack","工程","おりびき","発酵が終わると酵母や沈殿物が底にたまる。上の澄んだビールだけを移すと、味がきれいになる。"],["k_proc_gravity","工程","度数は麦芽の量","麦芽が多いほど糖が増え、酵母が作るアルコールも増える。強いビールは麦芽をたっぷり使う。"],["k_proc_aging","工程","寝かせて丸く","強いビールは数か月〜数年寝かせると、とがった味がまとまる。軽いビールやIPAは新しいうちがおいしい。"],["k_proc_barrel","工程","樽熟成","木の樽で寝かせると、木やウイスキーの香りがうつる。樽にすむ微生物が働くこともある。"],["k_proc_clean","工程","洗浄がいちばん大事","醸造の仕事の大半は掃除。ケグも配管も、汚れが残ると雑菌でビールが台無しになる。"],["k_serve_foam","工程","泡はビールしだい","泡は香りと炭酸を守るふた。ラガーや小麦のビールはたっぷり、IPAは指1本、強いビールはうすく。"],["k_proc_fresh","工程","冷やして新鮮に","ビールは光と熱で劣化する。特にホップの香りは早く消えるので、冷蔵して早めに飲むのが一番。"],["k_proc_mill_gap","工程","ロールのすき間","ミルは2本のロールのすき間で挽き具合を決める。すき間をせまくすると細かくなる。"],["k_proc_mill_stuck","工程","詰まるマッシュ","細かく挽きすぎると、ろ過の層がつまって麦汁が流れなくなる。粗すぎると糖が取れない。"],["k_proc_lauter","工程","ろ過（ラウター）","糖化のあと、麦の殻の層で麦汁をこす。殻がそのままフィルターの役目をする。"],["k_proc_sparge","工程","スパージング","こしながら上からお湯をかけ、殻に残った糖を洗い出す。熱すぎると渋みが出る。"],["k_proc_mash_low","工程","低めの温度はドライ","63℃前後だと、酵母が食べやすい糖が多くできる。よく発酵して、キレのある味になる。"],["k_proc_mash_high","工程","高めの温度はコク","67℃前後だと、酵母が食べにくい糖が残る。甘みとコクのある味になる。"],["k_proc_enzyme","工程","酵素は熱に弱い","でんぷんを糖に変える酵素は、75℃をこえるとほとんど働かなくなる。"],["k_proc_ph","工程","マッシュのpH","糖化はやや酸性（pH5.2〜5.6くらい）でよく進む。水のミネラルがpHを動かす。"],["k_proc_gravity_meter","工程","比重を測る","麦汁の糖の濃さは比重計で測る。発酵の前と後の差から、アルコール度数がわかる。"],["k_proc_dms","工程","ぐらぐら煮る理由","ふたをせずに強く煮ると、とうもろこしのような嫌な香り（DMS）が湯気と一緒に飛ぶ。"],["k_proc_flameout","工程","フレームアウト","火を止めた瞬間に入れるホップ。苦味はほとんど出ず、香りがいちばん残る。"],["k_proc_hotbreak","工程","ホットブレイク","煮沸の始めに、たんぱく質が固まって泡が上がる。吹きこぼれやすいのはこのとき。"],["k_proc_aerate","工程","酸素は最初だけ","酵母を入れる前の麦汁には空気を混ぜる。酵母が増えるのに酸素がいる。そのあとは酸素は敵。"],["k_ferm_temp","発酵","発酵の温度を守る","温度が上がりすぎると、酵母が溶剤のような香りを出す。タンクの冷却ジャケットで温度を守る。"],["k_ferm_airlock","発酵","ぷくぷくの正体","発酵中に出る炭酸ガス。ぷくぷくが落ち着いてきたら、発酵もおわりに近い。"],["k_ferm_krausen","発酵","クラウゼン","発酵がさかんなとき、表面にできるもこもこの泡。酵母が元気に働いているしるし。"],["k_ferm_days","発酵","何日かかる？","エールはだいたい1〜2週間。ラガーは低い温度でゆっくり、数週間かかる。"],["k_ferm_drest","発酵","ダイアセチル休み","発酵の終わりに少し温度を上げると、酵母がバターのような香りを片付けてくれる。"],["k_ferm_cone","発酵","底が円すいの理由","沈んだ酵母を一か所に集めて、下のバルブから抜きやすくするため。"],["k_ferm_rack_color","発酵","色で見分ける","抜いている液がベージュから金色に変わったら、酵母が抜けてビールが出てきた合図。"],["k_ferm_crash","発酵","コールドクラッシュ","発酵後にタンクを0℃近くまで冷やすと、にごりのもとが底に沈んで澄む。"],["k_ferm_carb","発酵","炭酸を入れる","タンクに炭酸ガスを入れてビールに溶かす。冷たいほどガスはよく溶ける。"],["k_ferm_volumes","発酵","炭酸の強さ","炭酸の強さは「ボリューム」で表す。英国のエールは弱め、ヴァイツェンは強め。"],["k_ferm_dryhop_air","発酵","ふたは手早く","ドライホップのとき空気が入ると、香りがすぐ傷む。手早く入れてすぐ閉めるのがコツ。"],["k_ferm_hopcreep","発酵","ホップクリープ","ドライホップのあと、ホップの酵素のせいで発酵が少し再開することがある。"],["k_pack_keg","詰める・洗う","ケグってなに？","ステンレスの樽。20Lくらいが多い。中のビールを炭酸ガスで押し出して注ぐ。"],["k_pack_purge","詰める・洗う","先にガスで満たす","詰める前に、空のケグを炭酸ガスで満たして空気を追い出す。酸素はビールの敵。"],["k_pack_foam","詰める・洗う","泡を立てずに詰める","勢いよく詰めると泡が立ち、ガスが抜けて量も減る。冷たいビールを静かに詰める。"],["k_pack_weight","詰める・洗う","重さで量る","現場では、ケグを秤に乗せて重さで満タンを確かめることが多い。"],["k_pack_spear","詰める・洗う","スピア","ケグの口から底までのびた管。ガスに押されたビールがここを通って上がってくる。"],["k_pack_can","詰める・洗う","缶はビールの味方","缶は光をまったく通さず、空気も入りにくい。ビールの鮮度を守る入れ物。"],["k_pack_seam","詰める・洗う","缶のふた","缶のふたは、ふちを2回まきこんで封をする（二重巻締め）。少しのずれでもれる。"],["k_pack_bottle","詰める・洗う","茶色のびん","びんが茶色なのは光をさえぎるため。透明や緑のびんは光で傷みやすい。"],["k_pack_cold","詰める・洗う","詰めたら冷蔵庫へ","詰めたあとも冷やしておくほど、香りと味が長もちする。"],["k_clean_caustic","詰める・洗う","アルカリで汚れ落とし","洗浄はまずアルカリ性の洗剤で、こびりついたたんぱく質などの汚れを落とす。"],["k_clean_acid","詰める・洗う","酸ですすぐ","アルカリのあとは酸性の液で、水あかやミネラルの汚れを落とす。"],["k_clean_vs_sanitize","詰める・洗う","洗浄と殺菌はちがう","洗浄は汚れを落とすこと、殺菌は菌を減らすこと。汚れが残っていると殺菌は効かない。"],["k_clean_beerstone","詰める・洗う","ビールストーン","タンクやケグにつく白っぽい石のような汚れ。雑菌のかくれ家になる。"],["k_clean_cip","詰める・洗う","CIP","タンクを分解せず、中に洗浄液を回して洗うしくみ。大きな醸造所ではふつう。"],["k_clean_lines","詰める・洗う","サーバーの管も洗う","タップまでの管は、こまめに洗わないと味が落ちる。お店の大事な仕事。"],["k_clean_staff","詰める・洗う","洗い場はチームで","大きな醸造所では、洗浄の当番を決めて毎日回す。仕事の大半は掃除。"],["k_serve_tilt","注ぐ・お店","傾けて、立てる","最初はグラスを傾けて壁にそわせて注ぐ。最後にまっすぐ立てて、泡を作る。"],["k_serve_rinse","注ぐ・お店","グラスを水ですすぐ","注ぐ前にグラスを冷たい水ですすぐと、グラスが冷えて泡も落ち着く。"],["k_serve_cleanglass","注ぐ・お店","きれいなグラス","油や洗剤が残ったグラスでは泡がすぐ消える。泡もちはグラスのきれいさのしるし。"],["k_serve_temp","注ぐ・お店","飲みごろの温度","ラガーは冷ため。香りの強いエールや黒ビールは、少し高めのほうが香りが開く。"],["k_serve_shape","注ぐ・お店","グラスの形","すぼまったグラスは香りを集め、まっすぐなパイントはごくごく飲みやすい。"],["k_serve_pint","注ぐ・お店","パイント","英国の1パイントは約568ml。米国の1パイントは約473mlで、少し小さい。"],["k_serve_tap","注ぐ・お店","タップの奥","タップの裏ではガスがケグを押し、冷えた管を通ってビールが出てくる。"],["k_serve_flight","注ぐ・お店","飲み比べ","小さなグラスで何種類か出す「フライト」。初めてのお客さんにうれしいメニュー。"],["k_serve_pairing","注ぐ・お店","料理と合わせる","苦いIPAはスパイシーな料理、黒ビールはチョコやデザートとよく合う。"],["k_serve_growler","注ぐ・お店","グロウラー","生ビールを持ち帰る大きなびん。タップから詰めて、早めに飲む。"],["k_qc_offflavor","品質・トラブル","オフフレーバー","作り方や保存のまちがいで出る、ねらっていない香り。かぎ分けられるのがプロ。"],["k_qc_diacetyl","品質・トラブル","バターの香り","ダイアセチル。発酵を早く切り上げすぎると残りやすい。"],["k_qc_dms","品質・トラブル","とうもろこしの香り","DMS。煮沸が弱いときや、冷やすのが遅いときに出やすい。"],["k_qc_acetaldehyde","品質・トラブル","青りんごの香り","アセトアルデヒド。酵母が仕事を終えていない、若すぎるビールに出る。"],["k_qc_oxidation","品質・トラブル","紙っぽい香り","酸素にふれて古くなったビールは、しめった段ボールのような香りになる。"],["k_qc_skunk","品質・トラブル","日光臭","ホップの成分が光に当たると、けものっぽい香りに変わる。缶や茶色のびんが選ばれる理由。"],["k_qc_infection","品質・トラブル","雑菌が入ると","すっぱくなったり、にごったり、ガスが出すぎたりする。原因はたいてい洗い残し。"],["k_trouble_gasket","品質・トラブル","パッキン","配管の継ぎ目にはゴムのパッキンがはさまっている。ずれたり古くなったりすると、もれる。"],["k_trouble_clamp","品質・トラブル","ヘルールとクランプ","醸造所の配管は、丸い金具をクランプで留める。工具なしで外して洗える。"],["k_trouble_floor","品質・トラブル","床は乾かす","ぬれた床は雑菌が増えやすく、すべって危ない。醸造所は水はけが大事。"],["k_trouble_boilover","品質・トラブル","吹きこぼれ","煮沸の始めは泡が上がりやすい。火を弱めて落ち着かせる。"],["k_hist_ancient","歴史・文化","ビールは古い","5000年以上前のメソポタミアの記録に、ビールづくりが出てくる。"],["k_hist_purity","歴史・文化","ビール純粋令","1516年、バイエルンで「ビールは大麦・ホップ・水だけで造る」と決めた。酵母は当時まだ知られていなかった。"],["k_hist_pasteur","歴史・文化","酵母の正体","19世紀、パスツールが発酵は酵母のしわざだと確かめた。ビールづくりが科学になった。"],["k_hist_ipa","歴史・文化","IPAの名前","インディア・ペールエールの略。英国からインドへ送った、ホップのきいたエールが由来とされる。"],["k_hist_pilsner","歴史・文化","ピルスナーの誕生","1842年、チェコのピルゼンで生まれた淡い金色のラガー。いま世界で一番飲まれる型の元。"],["k_hist_trappist","歴史・文化","修道院のビール","修道院の中で造られるトラピストビール。ベルギーのものが特に有名。"],["k_hist_craft","歴史・文化","クラフトビール","小さな醸造所が自由な発想で造るビール。1980年代ごろの米国から世界に広がった。"],["k_hist_jibeer","歴史・文化","日本の地ビール","1994年の法改正で小さな醸造所が作れるようになり、各地に地ビールが生まれた。"],["k_hist_license","歴史・文化","お酒を造るには免許","日本では、度数1%以上のお酒を造るには免許がいる。ゲームの中だけの自家醸造。"]];
+const KCARDS2=[["k_sty_blonde", "スタイル", "ブロンドエール", "淡い色で軽く、苦味もひかえめなエール。クラフトビールの入口によく選ばれる。"], ["k_sty_amber", "スタイル", "アンバーエール", "カラメルモルトで琥珀色に。甘い香ばしさとホップの苦味のバランスを楽しむ。"], ["k_sty_kolsch", "スタイル", "ケルシュ", "ドイツ・ケルンのビール。エール酵母を低めの温度で発酵させ、冷やして寝かせる。すっきり軽い。"], ["k_sty_bitter", "スタイル", "ビター（ESB）", "イギリスのパブの定番。イギリス系ホップの土っぽい香りとカラメルの甘さ。炭酸はひかえめ。"], ["k_sty_brown", "スタイル", "ブラウンエール", "カラメルと少しのチョコレートモルトで茶色に。ナッツやトーストのような香り。"], ["k_sty_porter", "スタイル", "ポーター", "18世紀ロンドンの荷運び人（ポーター）に好まれた黒ビール。チョコレートモルトの香りが中心。"], ["k_sty_oatmeal", "スタイル", "オートミールスタウト", "オーツ麦を入れたスタウト。とろっとなめらかな口当たりになる。"], ["k_sty_rice", "スタイル", "ライスラガー", "米を副原料に使ったラガー。軽くてキレがよく、日本の大手ビールにも多い。"], ["k_sty_helles", "スタイル", "ヘレス", "ミュンヘン生まれの淡色ラガー。ピルスナーより苦味がひかえめで、麦の甘さが感じられる。"], ["k_sty_vienna", "スタイル", "ウィンナーラガー", "ウィーンモルトで赤みがかった琥珀色のラガー。トーストのような香ばしさ。"], ["k_sty_marzen", "スタイル", "メルツェン", "「3月」の意味。春に仕込んで秋まで寝かせた。オクトーバーフェストのビールとして有名。"], ["k_sty_wit", "スタイル", "ウィットビア", "ベルギーの白ビール。小麦にコリアンダーとオレンジピールを加え、さわやかに仕上げる。"], ["k_sty_dweizen", "スタイル", "ドゥンケルヴァイツェン", "濃い色のヴァイツェン。バナナの香りに、カラメルやパンの香ばしさが重なる。"], ["k_sty_schwarz", "スタイル", "シュバルツ", "「黒」という名のドイツのラガー。見た目は黒いのに、飲むと軽くて焦げ苦さは少ない。"], ["k_sty_dunkel", "スタイル", "デュンケル", "ミュンヘンモルトをたっぷり使った濃色ラガー。パンの耳のような香り。"], ["k_sty_rauch", "スタイル", "ラオホ", "ドイツ・バンベルクの燻製ビール。ブナの煙でいぶした麦芽で、ベーコンのような香り。"], ["k_sty_yuzu", "スタイル", "ゆずエール", "日本の地ビールで人気の柚子入りエール。皮のさわやかな香りが主役。"], ["k_sty_session", "スタイル", "セッションIPA", "IPAの香りはそのままに、アルコールを低く軽くしたもの。何杯も飲める。"], ["k_sty_kveik", "スタイル", "クヴェイクIPA", "ノルウェーの農家に伝わる酵母クヴェイクで作るIPA。高い温度でも速くきれいに発酵する。"], ["k_sty_ryeipa", "スタイル", "ライIPA", "ライ麦を入れたIPA。ピリッとスパイシーで、乾いた後味になる。"], ["k_sty_saison", "スタイル", "セゾン", "ベルギーの農家が夏の作業用に仕込んだビール。辛口で、コショウのような酵母の香り。"], ["k_sty_blackipa", "スタイル", "ブラックIPA", "黒いのにホップの香りが主役のIPA。焦げ苦さが出ないように黒い麦芽は少しだけ。"], ["k_sty_hazy", "スタイル", "ヘイジーIPA", "にごったジューシーなIPA。オーツや小麦ととても多いドライホップで、苦味より果汁感。"], ["k_sty_bblonde", "スタイル", "ベルジャンブロンド", "ベルギー酵母のフルーティな香りと、砂糖で軽くした飲み口。見た目より強い。"], ["k_sty_gose", "スタイル", "ゴーゼ", "ドイツ・ライプツィヒの酸っぱいビール。塩とコリアンダーが入る、少ししょっぱいビール。"], ["k_sty_dubbel", "スタイル", "デュッベル", "修道院ビールの定番。濃い色で、レーズンやカラメルの甘い香り。"], ["k_sty_dipa", "スタイル", "ダブルIPA", "麦芽もホップも倍に増やした強いIPA。アルコールも8%ほどになる。"], ["k_sty_tripel", "スタイル", "トリペル", "淡い色なのに強いベルギーのビール。砂糖でボディを軽くし、スイスイ飲めてしまう。"], ["k_sty_fsour", "スタイル", "フルーツサワー", "乳酸菌の酸味に果物を合わせたビール。ベリーや桃など、果物でいろいろ変わる。"], ["k_sty_scotch", "スタイル", "スコッチエール", "スコットランドの濃くて甘いエール。ホップは少なく、カラメルとモルトの甘さが中心。"], ["k_sty_baltic", "スタイル", "バルティックポーター", "バルト海の国々で生まれた強いポーター。ラガー酵母で低温発酵し、なめらかに仕上げる。"], ["k_sty_bock", "スタイル", "ボック", "ドイツの強いラガー。麦芽の甘さが豊かで、冬や春のお祭りで飲まれる。"], ["k_sty_doppel", "スタイル", "ドッペルボック", "さらに強いボック。修道士が断食中に「飲むパン」として飲んだと言われる。"], ["k_sty_imperial", "スタイル", "インペリアルスタウト", "ロシアの宮廷へ送るために強く作られたスタウト。アルコール10%前後で、濃厚。"], ["k_sty_barley", "スタイル", "バーレイワイン", "ワインのように強いエール。何年も寝かせると、味がまるくなっていく。"], ["k_sty_quad", "スタイル", "クアドルペル", "修道院ビールの中でいちばん強いもの。ドライフルーツやカラメルの香り。"], ["k_sty_lambic", "スタイル", "ランビック", "ベルギーの自然発酵ビール。野生の酵母と菌が樽の中で何年もかけて酸っぱく育てる。"], ["k_sty_kriek", "スタイル", "クリーク", "ランビックにさくらんぼを漬け込んだもの。赤くて、酸っぱく、果実の香り。"], ["k_pi_vienna", "麦芽", "ウィーンモルト", "ベースモルトより少し高い温度で乾かした麦芽。トーストの香りとオレンジがかった色。"], ["k_pi_rye", "麦芽", "ライ麦", "ピリッとしたスパイス感と、ドライな後味をつける。入れすぎると麦汁がねばる。"], ["k_pi_smoke", "麦芽", "スモークモルト", "煙でいぶした麦芽。ブナならベーコン、ピートなら薬っぽい香り。"], ["k_pi_noble", "ホップ", "ノーブルホップ", "ザーツなど、ドイツやチェコの昔からのホップ。上品な草花の香り。ラガーに使う。"], ["k_pi_citrus", "ホップ", "アメリカのホップ", "カスケードなどのアメリカ産ホップ。グレープフルーツやオレンジのような香り。"], ["k_pi_tropical", "ホップ", "南国系ホップ", "ニュージーランドやオーストラリアのホップ。パッションフルーツやマンゴーのような香り。"], ["k_pi_ukhop", "ホップ", "イギリスのホップ", "ファグルなどのイギリス産ホップ。土や木、紅茶のような落ち着いた香り。"], ["k_pi_kolsch", "酵母", "ケルシュ酵母", "エール酵母なのにラガーのようにすっきり仕上がる。低めの温度で発酵させる。"], ["k_pi_saison", "酵母", "セゾン酵母", "とてもよく糖を食べ切るので、辛口になる。コショウやフルーツの香りを出す。"], ["k_pi_kveik", "酵母", "クヴェイク", "ノルウェーの農家で代々使われてきた酵母。35℃でも平気で、2〜3日で発酵が終わる。"], ["k_pi_salt", "副原料", "塩", "少し入れると、酸味や甘さが引き立つ。ゴーゼの特徴。"], ["k_pi_rice", "副原料", "米", "色や味をほとんどつけずに、軽くてキレのある飲み口にする。"], ["k_pi_yuzu", "副原料", "ゆず", "皮に香りが詰まっている。発酵の後に入れると香りが残りやすい。"], ["k_pi_cold", "工程", "低温熟成（ラガーリング）", "発酵のあと0℃近くで何週間も寝かせる。雑味が消えて、すっきりする。"]];
+KCARDS.push(...KCARDS2);
+const PICARD={y_kol:'k_pi_kolsch',y_sa:'k_pi_saison',y_kv:'k_pi_kveik'};
 const KC_ON=[ // [条件, カード…]。条件がそろうともらえる。残りは仕込みと販売で少しずつ（kcDrip）
  [()=>true,'k_malt_what','k_yeast_what','k_hist_license'],[()=>S.tut>=1,'k_malt_base','k_proc_mill','k_proc_mash'],[()=>S.tut>=2,'k_hop_what','k_proc_boil','k_proc_chill'],
  [()=>S.tut>=3,'k_proc_aerate','k_ferm_airlock'],[()=>S.tut>=4,'k_pack_keg','k_pack_cold','k_proc_fresh'],[()=>(S.sold||0)>=1,'k_serve_foam','k_ale_vs_lager'],
@@ -703,8 +750,9 @@ function giveCard(id){if(kcHas(id)||!KCARDS.some(c=>c[0]===id))return;S.cards=S.
 let kcT=0;
 function kcTick(dt){kcT-=dt;if(kcT>0)return;kcT=.5;S.cards=S.cards||[];
  for(const [f,...ids] of KC_ON)if(ids.some(i=>!kcHas(i))&&f())ids.forEach(giveCard);
+ for(const r of RECIPES)if(S.up['rec_'+r.id]&&!kcHas('k_sty_'+r.id)){giveCard('k_sty_'+r.id);for(const k of tokIds(r.must))giveCard(PICARD[k]||'k_pi_'+k)}
  const want=6+Math.floor((S.kegsMade||0)/3)+Math.floor((S.sold||0)/150); // 少しずつ：3樽ごと・150杯ごとに1枚
- if(S.cards.length<want){const c=KCARDS.find(c=>!kcHas(c[0]));if(c)giveCard(c[0])}
+ if(S.cards.length<want){const c=KCARDS.find(c=>!kcHas(c[0])&&!/^k_(sty|pi)_/.test(c[0]));if(c)giveCard(c[0])}
  if(!SIM&&kcQ.length&&!$('kcard').classList.contains('on'))showCardDrop()}
 function showCardDrop(){const n=kcQ.length,c=KCARDS.find(c=>c[0]===kcQ[0]);kcQ=[];const e=$('kcard');
  e.innerHTML=`<small>${L('知識カード','Knowledge card')} +${n}</small><b>${esc(c[2])}</b>`;e.dataset.id=c[0];e.classList.remove('on');void e.offsetWidth;e.classList.add('on');SND.se.card();
@@ -716,30 +764,81 @@ function cardsHTML(){const own=S.cards||[];S.newCards=0;const groups=[...new Set
  return h}
 /* ===== 試作醸造所（BW2 から：材料の組み合わせでスタイル発見。仕込みとは別の場所＝左下） ===== */
 const PILOT_T=12;
-const recSet=r=>[...new Set([...Object.keys(r.mill),...Object.keys(r.kettle),...Object.keys(r.tank)])].sort().join(',');
-const pilotRecs=()=>RECIPES.filter(r=>r.id!=='pale'&&r.id!=='ba'&&r.st<=S.up.stage);
-const pilotItems=()=>{const o=new Set(['malt','hop','yeast']);for(const r of pilotRecs())for(const k of recSet(r).split(','))o.add(k);return Object.keys(ITEMS).filter(k=>o.has(k))};
-const pilotFee=()=>{const lk=pilotRecs().filter(r=>!S.up['rec_'+r.id]);if(!lk.length)return 0;return Math.max(1000,Math.round(Math.min(...lk.map(r=>r.cost*STG().cm))*.25/100)*100)};
-let pilotPick=['malt','hop','yeast'];
+/* ===== 試作醸造所：細かい材料（試作だけで使う）→ いちばん近いスタイルを判定 ===== */
+const PI={ // id:[グループ, 日本語, English]
+ pils:['malt','ピルスナー麦芽','Pilsner malt'],pale:['malt','ペール麦芽','Pale malt'],munich:['malt','ミュンヘン','Munich'],vienna:['malt','ウィーン','Vienna'],
+ crystal:['malt','カラメル','Caramel'],choc:['malt','チョコレート','Chocolate'],roastb:['malt','ローストバーレイ','Roast barley'],wheat:['malt','小麦','Wheat'],
+ oats:['malt','オーツ','Oats'],rye:['malt','ライ麦','Rye'],smoke:['malt','スモーク','Smoked'],
+ bitter:['hop','苦味用','Bittering'],noble:['hop','ノーブル（ザーツ系）','Noble'],citrus:['hop','柑橘系（アメリカ）','Citrus (US)'],tropical:['hop','南国系（NZ・豪）','Tropical (NZ/AU)'],
+ ukhop:['hop','イギリス系','English'],aged:['hop','寝かせたホップ','Aged hops'],
+ y_us:['yeast','アメリカエール','US ale'],y_uk:['yeast','イギリスエール','English ale'],y_kol:['yeast','ケルシュ','Kölsch'],y_lag:['yeast','ラガー','Lager'],
+ y_wz:['yeast','ヴァイツェン','Weizen'],y_be:['yeast','ベルギー','Belgian'],y_sa:['yeast','セゾン','Saison'],y_kv:['yeast','クヴェイク','Kveik'],
+ lacto:['bug','乳酸菌','Lacto'],brett:['bug','ブレット（野生酵母）','Brett'],
+ lactose:['adj','乳糖','Lactose'],coffee:['adj','コーヒー','Coffee'],cacao:['adj','カカオ','Cacao'],vanilla:['adj','バニラ','Vanilla'],
+ spice:['adj','コリアンダー＆オレンジ','Coriander & orange'],candi:['adj','キャンディシュガー','Candi sugar'],fruit:['adj','フルーツ','Fruit'],salt:['adj','塩','Salt'],
+ rice:['adj','米','Rice'],maple:['adj','メープル','Maple'],coconut:['adj','ココナッツ','Coconut'],yuzu:['adj','ゆず','Yuzu'],pistachio:['adj','ピスタチオ','Pistachio'],
+ soft:['water','軟水','Soft water'],hard:['water','硬水','Hard water'],
+ dryhop:['proc','ドライホップ','Dry hop'],cold:['proc','低温熟成','Cold lagering'],barrel:['proc','樽熟成','Barrel aging']};
+const PG=[['malt',['麦芽','Malt'],'たっぷりはもう一度タップ'],['hop',['ホップ','Hops']],['yeast',['酵母（1つ）','Yeast (one)']],['bug',['菌','Bugs']],['adj',['副原料','Adjuncts']],['water',['水','Water']],['proc',['工程','Process']]];
+const P3=g=>g==='malt'||g==='hop'||g==='adj';   // 少し→たっぷり がある
+const PHARD=new Set(['crystal','choc','roastb','smoke','rye','aged','lacto','brett','barrel']); // スタイルに無いと台無しになる
+const tokOK=(tok,pk)=>tok.split('|').some(a=>{const m=a.match(/^([a-z_]+)([+-]?)$/),v=pk[m[1]]||0;return m[2]==='+'?v>=2:m[2]==='-'?v===1:v>=1});
+const tokIds=s=>s?s.split(' ').flatMap(t=>t.split('|').map(a=>a.replace(/[+-]$/,''))):[];
+const toks=s=>s?s.split(' '):[];
+function pilotScore(r,pk){ // null=当てはまらない / 数=近さ
+ if(!r.must)return null;const ids=Object.keys(pk).filter(k=>pk[k]>0);const named=new Set([...tokIds(r.must),...tokIds(r.nice)]);
+ let s=0,miss=[];for(const t of toks(r.must)){if(tokOK(t,pk))s+=/\+/.test(t)?4:3;else miss.push(t)}
+ for(const t of toks(r.ng))if(tokOK(t,pk))return {bad:t,miss};
+ const extra=[];for(const k of ids)if(!named.has(k)){if(PI[k][0]==='yeast'||PI[k][0]==='adj'||PHARD.has(k))extra.push(k);else s-=1}
+ for(const t of toks(r.nice))if(tokOK(t,pk))s+=1;
+ return {s,miss,extra}}
+const pilotPool=()=>RECIPES.filter(r=>r.id!=='ba'&&r.must&&r.st<=S.up.stage);
+const pilotRecs=()=>pilotPool().filter(r=>r.id!=='pale');
+function pilotJudge(pk){const ids=Object.keys(pk).filter(k=>pk[k]>0);
+ if(!ids.some(k=>PI[k][0]==='yeast'||k==='brett'))return {none:'yeast'};
+ if(!ids.some(k=>PI[k][0]==='malt'))return {none:'malt'};
+ let best=null,fut=null,near=null;const better=(a,r,s)=>!a||s>a.s||(s===a.s&&r.st<a.r.st);
+ for(const r of RECIPES.filter(r=>r.id!=='ba'&&r.must)){const sc=pilotScore(r,pk);if(!sc)continue;
+  if(!sc.bad&&!sc.miss.length&&!sc.extra.length){if(r.st<=S.up.stage){if(better(best,r,sc.s))best={r,s:sc.s}}else if(better(fut,r,sc.s))fut={r,s:sc.s}}
+  else{const d=sc.miss.length+(sc.extra?sc.extra.length:0)+(sc.bad?1:0);if(d===1&&r.st<=S.up.stage&&!S.up['rec_'+r.id]&&r.id!=='pale'&&(!near||sc.s>near.s))near={r,s:sc.s||0,sc}}}
+ return {best:best||fut,near}}
+const tokName=t=>t.split('|').map(a=>{const m=a.match(/^([a-z_]+)([+-]?)$/);return N(PI[m[1]].slice(1))+(PI[m[1]][0]==='yeast'?L('酵母',' yeast'):'')+(m[2]==='+'?L('たっぷり',' (lots)'):m[2]==='-'?L('少し',' (a little)'):'')}).join(L('か',' or '));
+const KEYSKIP=new Set(['pale','pils','bitter','y_us','y_uk']);
+const KEYOV={blackipa:'choc-',dipa:'pale+',kriek:'fruit',baltic:'y_lag'};
+const keyTok=r=>{if(KEYOV[r.id])return KEYOV[r.id];const cnt={};for(const x of RECIPES)for(const k of new Set(tokIds(x.must)))cnt[k]=(cnt[k]||0)+1;const sc=t=>Math.min(...tokIds(t).map(k=>cnt[k]||0));const c=toks(r.must).filter(t=>!tokIds(t).every(k=>KEYSKIP.has(k)));const pool=c.length?c:toks(r.must);return pool.sort((a,b)=>sc(a)-sc(b))[0]};
+const pilotMustPick=r=>{const o={};for(const t of toks(r.must)){const a=t.split('|')[0].match(/^([a-z_]+)([+-]?)$/);o[a[1]]=a[2]==='+'?2:1}if(!Object.keys(o).some(k=>PI[k][0]==='yeast'||k==='brett'))o[tokIds(r.nice).find(k=>PI[k][0]==='yeast')||'y_us']=1;return o};
+const pilotItems=()=>{const o=new Set(['pale','bitter','y_us']);for(const r of pilotPool())for(const k of [...tokIds(r.must),...tokIds(r.nice)])o.add(k);return Object.keys(PI).filter(k=>o.has(k))};
+const pilotFee=()=>0; // 試作はお金がかからない（オーナー決定 2026-12-17）
+let pilotPick={pale:1,bitter:1,y_us:1};
 function openPilot(){if(SIM)return;$('sh_pilot').classList.add('on');renderPilot()}
-function renderPilot(){const box=$('pl_list');const pl=R.pilot,busy=pl&&pl.t>0,fee=pilotFee(),left=pilotRecs().filter(r=>!S.up['rec_'+r.id]).length;
- const zn={malt:['麦芽','Malt'],hop:['ホップ','Hops'],yeast:['酵母','Yeast'],adj:['副原料','Adjuncts']};let h='';
- h+=`<div class="set" style="font-weight:700;font-size:12.5px;color:#6b5a48">${L('材料を選んで試作。ぴったり合うとスタイルを発見して、本番の仕込みで作れるようになる。','Pick ingredients and brew a test. The right mix discovers a style you can then brew for real.')}</div>`;
- for(const z of ['malt','hop','yeast','adj']){const its=pilotItems().filter(k=>ITEMS[k].z===z);if(!its.length)continue;
-  h+=`<div class="hd">${N(zn[z])}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">`+its.map(k=>`<button class="chip pk${pilotPick.includes(k)?' on':''}" data-pk="${k}" ${busy?'disabled':''}>${N(ITEMS[k].sn)}</button>`).join('')+`</div>`}
- if(pl&&pl.msg)h+=`<div class="it big"><div class="tx"><b>${esc(pl.msg)}</b></div></div>`;
- h+=`<div class="set">${L('まだ見つけていないスタイル（この規模）','Styles left to find (this scale)')}：<b>${left}</b></div>`;
- h+=`<button class="buy" id="pl_go" style="width:100%;height:50px;font-size:16px" ${busy||!left||S.coins<fee?'disabled':''}>${busy?L('試作中… ','Brewing… ')+Math.ceil(pl.t)+'s':(L('試作する ','Brew a test ')+'🪙'+fmt(fee))}</button>`;
+function pilotTap(k){const g=PI[k][0],v=pilotPick[k]||0;
+ if(g==='yeast'){for(const x in PI)if(PI[x][0]==='yeast')delete pilotPick[x];if(!v)pilotPick[k]=1}
+ else if(g==='water'){delete pilotPick.soft;delete pilotPick.hard;if(!v)pilotPick[k]=1}
+ else if(P3(g)){if(v>=2)delete pilotPick[k];else pilotPick[k]=v+1}
+ else{if(v)delete pilotPick[k];else pilotPick[k]=1}}
+function renderPilot(){const box=$('pl_list');const pl=R.pilot,busy=pl&&pl.t>0,fee=pilotFee(),lk=pilotRecs().filter(r=>!S.up['rec_'+r.id]),its=pilotItems();
+ let h=`<div class="set" style="font-weight:700;font-size:12.5px;color:#6b5a48">${L('材料を選んで試作。麦芽・ホップ・副原料はもう一度タップで「たっぷり」。いちばん近いスタイルができて、新しいものなら本番で作れるようになる。','Pick ingredients and brew a test. Tap malt/hops/adjuncts again for "lots". You get the closest style; new ones can then be brewed for real.')}</div>`;
+ for(const [g,gn] of PG){const a=its.filter(k=>PI[k][0]===g);if(!a.length)continue;
+  h+=`<div class="hd">${N(gn)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">`+a.map(k=>{const v=pilotPick[k]||0;return `<button class="chip pk${v?' on':''}${v>=2?' lots':''}" data-pk="${k}" ${busy?'disabled':''}>${N(PI[k].slice(1))}${v&&P3(g)?(v>=2?L('・たっぷり',' ×2'):L('・少し','')):''}</button>`}).join('')+`</div>`}
+ if(pl&&pl.msg)h+=`<div class="it big"><div class="tx"><b>${esc(pl.msg)}</b>${pl.sub?`<span>${esc(pl.sub)}</span>`:''}</div></div>`;
+ h+=`<button class="buy" id="pl_go" style="width:100%;height:50px;font-size:16px;margin:4px 0 8px" ${busy||!lk.length||S.coins<fee?'disabled':''}>${busy?L('試作中… ','Brewing… ')+Math.ceil(pl.t)+'s':!lk.length?L('この規模のスタイルは全部見つけた！','All styles found for this scale!'):L('試作する（'+PILOT_T+'秒）','Brew a test ('+PILOT_T+'s)')}</button>`;
+ h+=`<div class="hd">📝 ${L('まだ見つけていないスタイル','Styles to find')}（${lk.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.6">`+lk.map(r=>`<div style="margin:2px 0"><b>${esc(N(r.n))}</b>　<span style="color:#8a7a68">${L('決め手：','key: ')}${esc(tokName(keyTok(r)))}</span></div>`).join('')+`</div>`;
+ const fd=pilotPool().filter(r=>r.id==='pale'||S.up['rec_'+r.id]);
+ h+=`<div class="hd">✅ ${L('見つけたスタイル','Found')}（${fd.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.6">`+fd.map(r=>`<div style="margin:2px 0"><b>${esc(N(r.n))}</b>　<span style="color:#8a7a68">${esc(toks(r.must).map(tokName).join('・'))}</span></div>`).join('')+`</div>`;
  box.innerHTML=ico(h);
- box.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const k=b.dataset.pk;pilotPick=pilotPick.includes(k)?pilotPick.filter(x=>x!==k):[...pilotPick,k];sfx.tap();renderPilot()});
- const g=$('pl_go');if(g)g.onclick=()=>{const f=pilotFee();if(S.coins<f)return;S.coins-=f;R.pilot={pick:[...pilotPick].sort().join(','),t:PILOT_T,msg:''};SND.se.ok();renderPilot()}}
+ box.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{pilotTap(b.dataset.pk);sfx.tap();renderPilot()});
+ const g=$('pl_go');if(g)g.onclick=()=>{const f=pilotFee();if(S.coins<f)return;S.coins-=f;R.pilot={pick:{...pilotPick},t:PILOT_T,msg:''};SND.se.ok();renderPilot()}}
 function stepPilot(dt){const pl=R.pilot;if(!pl||!(pl.t>0))return;const was=pl.t;pl.t-=dt;
  if(pl.t>0){if(!SIM&&$('sh_pilot').classList.contains('on')&&Math.ceil(pl.t)!==Math.ceil(was))renderPilot();return}
- const hit=pilotRecs().find(r=>recSet(r)===pl.pick);const c=cen(ROOMS.pilot);
- if(hit&&!S.up['rec_'+hit.id]){S.up['rec_'+hit.id]=1;pl.msg=L('発見！ ','Discovered! ')+N(hit.n);if(!SIM){banner('⚗️ '+L('新スタイル発見！','New style!'),N(hit.n)+L('　作るタブでタンクに設定できる','  set it on a tank in the Make tab'));SND.se.discover();confetti();ring(c.x,c.y,'#b388ff',160);shake(8)}}
- else if(hit){pl.msg=L('もう知ってるスタイル：','Already known: ')+N(hit.n);if(!SIM)SND.se.good()}
- else{const a=pl.pick.split(',');const near=pilotRecs().some(r=>{if(S.up['rec_'+r.id])return false;const b=recSet(r).split(',');return a.filter(x=>!b.includes(x)).length+b.filter(x=>!a.includes(x)).length===1});
-  pl.msg=near?L('おしい！ 材料があと1つちがう','So close! One ingredient off'):L('名もなきビールができた…。組み合わせを変えてみよう','A nameless beer… try another mix');if(!SIM)SND.se.miss()}
+ const pk=typeof pl.pick==='object'?pl.pick:{},J=pilotJudge(pk),c=cen(ROOMS.pilot);pl.sub='';
+ if(J.none){pl.msg=J.none==='yeast'?L('発酵しなかった…。酵母を入れよう','Nothing fermented… add yeast'):L('麦芽がないとビールにならない','No malt, no beer');if(!SIM)SND.se.miss()}
+ else if(J.best&&J.best.r.st>S.up.stage){pl.msg=L('「','"')+N(J.best.r.n)+L('」っぽい…でも今の設備ではまだ作れない','"-ish… but your gear can\'t make it yet');pl.sub=L(N(STAGES[J.best.r.st].n)+'になったら作れる','Unlocks at '+N(STAGES[J.best.r.st].n));if(!SIM)SND.se.good()}
+ else if(J.best&&J.best.r.id!=='pale'&&!S.up['rec_'+J.best.r.id]){const r=J.best.r;S.up['rec_'+r.id]=1;pl.msg=L('発見！ ','Discovered! ')+N(r.n);pl.sub=L('作るタブでタンクに設定できる','Set it on a tank in the Make tab');
+  if(!SIM){banner('⚗️ '+L('新スタイル発見！','New style!'),N(r.n)+L('　作るタブでタンクに設定できる','  set it on a tank in the Make tab'));SND.se.discover();confetti();ring(c.x,c.y,'#b388ff',160);shake(8)}}
+ else if(J.best){pl.msg=L('できたのは「','You made "')+N(J.best.r.n)+L('」（もう知ってる）','" (already known)');if(J.near)pl.sub=L('「'+N(J.near.r.n)+'」にもう少し…','Close to '+N(J.near.r.n)+'…');if(!SIM)SND.se.good()}
+ else if(J.near){const sc=J.near.sc,r=J.near.r;pl.msg=L('おしい！「','So close to "')+N(r.n)+L('」に近い','"');
+  pl.sub=sc.miss.length?tokName(sc.miss[0])+L('が足りないかも',' might be missing'):sc.extra&&sc.extra.length?N(PI[sc.extra[0]].slice(1))+L('が余計かも',' may not belong'):tokName(sc.bad)+L('は合わないかも',' does not fit');if(!SIM)SND.se.miss()}
+ else{pl.msg=L('名もなきビールができた…。組み合わせを変えてみよう','A nameless beer… try another mix');if(!SIM)SND.se.miss()}
  if(!SIM){if($('sh_pilot').classList.contains('on'))renderPilot();else toast('⚗️ '+pl.msg)}}
 /* 醸造長の案内（最初の5分）。画面の上に出る。タップですぐ次へ、放っておくと3.6秒で次へ */
 let talkQ=[],talkTO=0;
@@ -831,7 +930,7 @@ function onTap(sx,sy){
  if(P.serving&&evReady()){startEvent();return}
  const p=toWorld(sx,sy);
  for(const c of cells())if(inR(p,c,2)){const it=ITEMS[c.item];toast(N(it.n)+' → '+TOn(c.item)+L('へ入れる',''));sfx.tap();return}
- for(let i=0;i<S.up.tanks;i++)if(inR(p,tankRect(i),6)){if(S.tankAuto){toast('🤖 '+L('おまかせ中（メニューの作るタブで切り替え）','Auto plan is on (change it in the menu)'));return}const un=unlockedRecs();const cur=un.findIndex(x=>x.id===S.tankRec[i]);S.tankRec[i]=un[(cur+1)%un.length].id;sfx.tap();bounce('tank'+i,.5);
+ for(let i=0;i<S.up.tanks;i++)if(inR(p,tankRect(i),6)){if(S.tankAuto){toast('🤖 '+L('おまかせ中（メニューの作るタブで切り替え）','Auto plan is on (change it in the menu)'));return}const un=unlockedRecs();if(un.length>4){openUp('make');return}const cur=un.findIndex(x=>x.id===S.tankRec[i]);S.tankRec[i]=un[(cur+1)%un.length].id;sfx.tap();bounce('tank'+i,.5);
   toast(L('タンク','Tank ')+(i+1)+' → '+N(recOf(S.tankRec[i]).n)+' ×'+recOf(S.tankRec[i]).mult);return}
  if(inR(p,ST.rack,6)&&R.rack.length>=rackCap()){ship();return}
  for(const k in ST2)if(st2On(k)&&inR(p,ST2[k],4)){sfx.tap();openUp('make',k.slice(0,-1));return}
@@ -1620,7 +1719,7 @@ function renderOther(){
  <div class="set">👀 ${L('簡易表示（積み荷を省略）','Simple view (fewer stacks)')}<span class="sp"><button id="s_simple" class="${S.simple?'on':''}">${S.simple?'ON':'OFF'}</button></span></div>
  <div class="set">📊 ${L('累計売上','Total sales')}<span class="sp">🪙 ${fmt(S.totalEarn)} · 🍺 ${fmt(S.sold)}</span></div>
  <div class="set">📖 ${L('遊び方','How to play')}<span class="sp"><button id="s_help">${L('見る','Show')}</button></span></div>
- <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 03:35</div>
+ <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 12:20</div>
  <div class="set">↩️ ${L('最初から','Restart')}<span class="sp"><button id="s_rst">${L('リセット','Reset')}</button></span></div>`;
  h+=`<div class="hd">📖 ${L('ガイド','Guide')}</div>`+guideHTML();
  $('list').innerHTML=ico(h);
@@ -1644,7 +1743,7 @@ function buy(id){
  else if(u.rec){banner('🍺 '+N(recOf(u.rec).n),'×'+recOf(u.rec).mult+L(' 解放！',' unlocked!'));confetti();sfx.fanfare();const fi=S.tankRec.findIndex((r,i)=>i<S.up.tanks&&r==='pale');if(fi>=0)S.tankRec[fi]=u.rec}
  else if(id==='staff')hireStaff();
  else{floatText(P.x,P.y-90,upName(u)+' UP!','#fff',18,1.2);ring(P.x,P.y-30,'#2e9e4f',80)}
- sfx.build();shake(4);checkMission();checkAch();save();if($('sh_up').classList.contains('on'))renderList(id);hud();
+ sfx.build();shake(4);checkMission();checkAch();save();if($('sh_up').classList.contains('on')){const sc=$('list'),y=sc.scrollTop;renderList();sc.scrollTop=y;const e=$('it_'+id);if(e)e.classList.add('hl')}hud();
 }
 function stageUp(){
  // 🔁 ステージごとの強化をリセット（建物が変わる）。♾️永久は残る
@@ -1841,7 +1940,7 @@ function simulate(hours,dt=.5){
     if(best){for(let i=0;i<cap();i++){const k=dstFor(best);if(accepts(k,best))deliverTo(k,best);else break}}}}
   P.serving=false;stepProcess(dt);stepCustomers(dt);stepStaff(dt);stepPilot(dt);t+=dt;
   buyT+=dt;if(buyT>=2){buyT=0;
-   if(S.rooms.pilot&&!(R.pilot&&R.pilot.t>0)){const lk=pilotRecs().filter(r=>!S.up['rec_'+r.id]).sort((a,b)=>a.cost-b.cost)[0];const f=pilotFee();if(lk&&S.coins>=f*1.2){S.coins-=f;R.pilot={pick:recSet(lk),t:PILOT_T,msg:''}}}
+   if(S.rooms.pilot&&!(R.pilot&&R.pilot.t>0)){const lk=pilotRecs().filter(r=>!S.up['rec_'+r.id]).sort((a,b)=>a.cost-b.cost)[0];const f=pilotFee();if(lk&&S.coins>=f*1.2){S.coins-=f;R.pilot={pick:pilotMustPick(lk),t:PILOT_T,msg:''}}}
    const m=curMiss();if(m&&!m[0].startsWith('room_')){const u=UPS.find(x=>x.id===m[0]);if(upVisible(u)&&!upMaxed(u)&&S.coins>=upCost(u))buy(u.id)}
    for(const k in ROOMS)if(!ROOMS[k].auto&&!S.rooms[k]&&S.up.stage>=ROOMS[k].st&&S.coins>roomCost(k)*1.2){S.coins-=roomCost(k);S.rooms[k]=1;if(S.up.stage===0)mark('room:'+k)}
    for(const k of Object.keys(RES))if(RL(k)<RES_MAX&&resFree()>=RL(k)+1)S.res[k]=RL(k)+1;
