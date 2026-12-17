@@ -228,7 +228,7 @@ const ITEMS={
  coconut:{z:'adj',to:'tank',sh:'ball',c:'#7a5230',n:['ココナッツ','Coconut'],sn:['ココナッツ','Coconut']},
  pistachio:{z:'adj',to:'tank',sh:'nut',c:'#9cc56b',n:['ピスタチオ','Pistachio'],sn:['ピスタチオ','Pistachio']},
 };
-const ZONES=[['malt',20,860],['hop',200,860],['yeast',380,860],['adj',35,1060]];
+const ZONES=[['malt',20,990],['hop',200,990],['yeast',380,990],['adj',35,1190]];
 const CELL=56, ACELL=64;
 const SNm=it=>ITEMS[it]?N(ITEMS[it].sn||ITEMS[it].n):'';
 const TOn=it=>({mill:L('ミル','mill'),kettle:L('ケトル','kettle'),tank:L('発酵タンク','fermenter')})[ITEMS[it].to];
@@ -434,16 +434,16 @@ function iconImg(e){const k=emoKey(e);if(!k)return null;if(ICIMG[k])return ICIMG
 /* ================= map ================= */
 const W=1120, XMIN=-560;   // 3画面分：左（増築）・真ん中（最初の工場 0〜560）・右（増築）
 const ST={
- fridge:{x:30,y:70,w:100,h:100,pad:1},counter:{x:240,y:105,w:300,h:65},rack:{x:30,y:320,w:90,h:90,pad:1},
- mill:{x:30,y:580,w:70,h:80,pad:1},mash:{x:140,y:570,w:90,h:90},kettle:{x:262,y:540,w:96,h:120,pad:1},hx:{x:400,y:595,w:70,h:65},
+ fridge:{x:30,y:285,w:100,h:90,pad:1},counter:{x:240,y:105,w:300,h:65},rack:{x:30,y:450,w:90,h:90,pad:1},
+ mill:{x:30,y:710,w:70,h:80,pad:1},mash:{x:140,y:700,w:90,h:90},kettle:{x:262,y:670,w:96,h:120,pad:1},hx:{x:400,y:725,w:70,h:65},
 };
-const ST2={mill2:{x:-520,y:580,w:70,h:80,pad:1},mash2:{x:-410,y:570,w:90,h:90},kettle2:{x:-288,y:540,w:96,h:120,pad:1},hx2:{x:-150,y:595,w:70,h:65},   // 左：2本目
- mill3:{x:600,y:580,w:70,h:80,pad:1},mash3:{x:710,y:570,w:90,h:90},kettle3:{x:832,y:540,w:96,h:120,pad:1},hx3:{x:970,y:595,w:70,h:65}};   // 右：3本目   // 3つ目
+const ST2={mill2:{x:-520,y:710,w:70,h:80,pad:1},mash2:{x:-410,y:700,w:90,h:90},kettle2:{x:-288,y:670,w:96,h:120,pad:1},hx2:{x:-150,y:725,w:70,h:65},   // 左：2本目
+ mill3:{x:600,y:710,w:70,h:80,pad:1},mash3:{x:710,y:700,w:90,h:90},kettle3:{x:832,y:670,w:96,h:120,pad:1},hx3:{x:970,y:725,w:70,h:65}};   // 右：3本目   // 3つ目
 const ST2OWN=k=>'bh'+k.slice(-1), st2On=k=>!!(S.rooms&&S.rooms[ST2OWN(k)]);
 const BHS=[['mill','mash','kettle','hx'],['mill2','mash2','kettle2','hx2'],['mill3','mash3','kettle3','hx3']];
 const activeBH=()=>BHS.filter((K,i)=>!i||(S.rooms&&S.rooms['bh'+(i+1)]));
 const isMill=k=>/^mill\d?$/.test(k), isKettle=k=>/^kettle\d?$/.test(k);
-const tankRect=i=>({x:[170,-520,600][Math.floor(i/4)]+(i%4)*92,y:280,w:72,h:130});   // 1〜4真ん中、5〜8左、9〜12右
+const tankRect=i=>({x:[170,-520,600][Math.floor(i/4)]+(i%4)*92,y:450,w:72,h:130});   // 1〜4真ん中、5〜8左、9〜12右
 const padOf=r=>({x:r.x,y:r.y+r.h,w:r.w,h:42});
 const cen=r=>({x:r.x+r.w/2,y:r.y+r.h/2});
 const inR=(p,r,m=0)=>p.x>=r.x-m&&p.x<=r.x+r.w+m&&p.y>=r.y-m&&p.y<=r.y+r.h+m;
@@ -521,24 +521,24 @@ function batchQ(hs,hn,hop){return Math.max(0,Math.min(100,20+gradePts()+(hn?hs/h
 const ROOMS={
  // 左の増築エリア
  garden:{x:-520,y:70,w:440,h:120,cost:4e5,st:1,ic:'🪑',n:['ビアガーデン','Beer garden'],d:['席 ×1.6','Seats ×1.6']},
- bh2:{x:-520,y:540,w:440,h:120,cost:1e6,st:2,ic:'🏭',n:['第2ブリューハウス','Second brewhouse'],d:['仕込みラインが2本に','A second brew line']},
- silo:{x:-520,y:840,w:210,h:120,cost:6e5,st:2,ic:'🌾',n:['モルトサイロ','Malt silo'],d:['モルトを入れるとミルへ自動投入','Fill with malt; feeds the mills']},
- hsilo:{x:-290,y:840,w:210,h:120,cost:8e5,st:2,ic:'🌿',n:['ホップサイロ','Hop silo'],d:['ホップを入れるとケトルへ自動投入','Fill with hops; feeds the kettles']},
- qc:{x:-520,y:1060,w:140,h:100,cost:5e5,st:1,ic:'🔬',n:['品質ラボ','QC lab'],d:['樽で試飲 → 品質+15','Taste test: +15 quality']},
- train:{x:-360,y:1060,w:140,h:100,cost:6e5,st:2,ic:'🎓',n:['研修室','Training'],d:['立つと助手に経験値','Stand: staff XP']},
- booth:{x:-200,y:1060,w:120,h:100,cost:2e5,st:1,ic:'🏆',n:['大会ブース','Contest'],d:['樽を出品','Enter a keg']},
- pilot:{x:-520,y:1240,w:440,h:110,cost:3e4,st:0,ic:'⚗️',n:['試作醸造所','Pilot brewery'],d:['材料を組み合わせて新しいスタイルを発見','Mix ingredients to discover new styles']},
+ bh2:{x:-520,y:670,w:440,h:120,cost:1e6,st:2,ic:'🏭',n:['第2ブリューハウス','Second brewhouse'],d:['仕込みラインが2本に','A second brew line']},
+ silo:{x:-520,y:970,w:210,h:120,cost:6e5,st:2,ic:'🌾',n:['モルトサイロ','Malt silo'],d:['モルトを入れるとミルへ自動投入','Fill with malt; feeds the mills']},
+ hsilo:{x:-290,y:970,w:210,h:120,cost:8e5,st:2,ic:'🌿',n:['ホップサイロ','Hop silo'],d:['ホップを入れるとケトルへ自動投入','Fill with hops; feeds the kettles']},
+ qc:{x:760,y:1190,w:140,h:100,cost:5e5,st:1,ic:'🔬',n:['品質ラボ','QC lab'],d:['樽で試飲 → 品質+15','Taste test: +15 quality']},
+ train:{x:920,y:1190,w:120,h:100,cost:6e5,st:2,ic:'🎓',n:['研修室','Training'],d:['立つと助手に経験値','Stand: staff XP']},
+ booth:{x:600,y:1190,w:140,h:100,cost:2e5,st:1,ic:'🏆',n:['大会ブース','Contest'],d:['樽を出品','Enter a keg']},
+ pilot:{x:-520,y:1410,w:440,h:110,cost:3e4,st:0,ic:'⚗️',n:['試作醸造所','Pilot brewery'],d:['材料を組み合わせて新しいスタイルを発見','Mix ingredients to discover new styles']},
  // 右の増築エリア
- canning:{x:600,y:70,w:220,h:120,cost:8e5,st:2,ic:'🥫',n:['缶詰めライン','Canning line'],d:['樽→缶のミニゲーム','Keg-to-can minigame']},
- canrack:{x:836,y:90,w:88,h:100,cost:0,st:2,auto:1,ic:'🥫',n:['缶置き場','Can rack'],d:['できた缶','Finished cans']},
- canship:{x:940,y:70,w:100,h:120,cost:3e5,st:2,ic:'📮',n:['缶の出荷口','Can dispatch'],d:['缶を売る','Sell cans']},
- bh3:{x:600,y:540,w:440,h:120,cost:1.2e6,st:3,ic:'🏭',n:['第3ブリューハウス','Third brewhouse'],d:['仕込みラインが3本に','A third brew line']},
- ysilo:{x:600,y:840,w:210,h:120,cost:1.2e6,st:3,ic:'🧫',n:['酵母サイロ','Yeast silo'],d:['酵母を入れるとタンクへ自動投入','Fill with yeast; pitches the tanks']},
- asilo:{x:830,y:840,w:210,h:120,cost:1.5e6,st:3,ic:'🍫',n:['副原料サイロ','Adjunct silo'],d:['副原料を入れると自動投入','Fill with adjuncts; auto-adds them']},
- cold:{x:580,y:1260,w:400,h:90,cost:3e5,st:1,ic:'🧊',n:['大型冷蔵庫','Walk-in cooler'],d:['できた樽が自動で入る。鮮度が止まり、冷蔵庫へ自動補充','Finished kegs go here, stay fresh, refill the cooler']},
+ canning:{x:600,y:285,w:220,h:100,cost:8e5,st:2,ic:'🥫',n:['缶詰めライン','Canning line'],d:['樽→缶のミニゲーム','Keg-to-can minigame']},
+ canrack:{x:836,y:295,w:88,h:80,cost:0,st:2,auto:1,ic:'🥫',n:['缶置き場','Can rack'],d:['できた缶','Finished cans']},
+ canship:{x:940,y:285,w:100,h:100,cost:3e5,st:2,ic:'📮',n:['缶の出荷口','Can dispatch'],d:['缶を売る','Sell cans']},
+ bh3:{x:600,y:670,w:440,h:120,cost:1.2e6,st:3,ic:'🏭',n:['第3ブリューハウス','Third brewhouse'],d:['仕込みラインが3本に','A third brew line']},
+ ysilo:{x:-520,y:1190,w:210,h:120,cost:1.2e6,st:3,ic:'🧫',n:['酵母サイロ','Yeast silo'],d:['酵母を入れるとタンクへ自動投入','Fill with yeast; pitches the tanks']},
+ asilo:{x:-290,y:1190,w:210,h:120,cost:1.5e6,st:3,ic:'🍫',n:['副原料サイロ','Adjunct silo'],d:['副原料を入れると自動投入','Fill with adjuncts; auto-adds them']},
+ cold:{x:160,y:285,w:300,h:80,cost:3e5,st:1,ic:'🧊',n:['大型冷蔵庫','Walk-in cooler'],d:['できた樽が自動で入る。鮮度が止まり、冷蔵庫へ自動補充','Finished kegs go here, stay fresh, refill the cooler']},
  // 真ん中（最初の工場）
- dock:{x:300,y:1270,w:230,h:80,cost:6e4,st:0,ic:'📦',n:['出荷ドック','Shipping dock'],d:['特注の樽を届ける・余りは卸','Deliver orders, ship the rest']},
- barrel:{x:30,y:1270,w:230,h:80,cost:2.5e5,st:1,ic:'🪵',n:['熟成庫','Barrel room'],d:['樽を寝かせると価値が上がる','Age kegs to raise their value']}};
+ dock:{x:-300,y:285,w:260,h:80,cost:6e4,st:0,ic:'📦',n:['出荷ドック','Shipping dock'],d:['特注の樽を届ける・余りは卸','Deliver orders, ship the rest']},
+ barrel:{x:600,y:970,w:440,h:100,cost:2.5e5,st:1,ic:'🪵',n:['熟成庫','Barrel room'],d:['樽を寝かせると価値が上がる','Age kegs to raise their value']}};
 const roomCost=k=>Math.round(ROOMS[k].cost*STG().cm);
 const AGE_T=90, BARREL_SLOTS=()=>3+lvl('bslots')+(hasPerk('oak')?2:0);
 const orderSlots=()=>3+lvl('oboard');
@@ -707,7 +707,7 @@ let VW=0,VH=0,DPR=1,SC=1,cam={x:280,y:900};
 function resize(){DPR=Math.min(2,window.devicePixelRatio||1);const r=$('stage').getBoundingClientRect();VW=r.width;VH=r.height;cv.width=VW*DPR;cv.height=VH*DPR}
 addEventListener('resize',resize);resize();
 const viewW=()=>[560,460,380][S.zoom||0];
-const H=()=>1460;
+const H=()=>1600;
 
 /* ================= shelves (cells) ================= */
 function cells(){const out=[];for(const [z,x0,y0] of ZONES){const its=zoneItems(z),w=z==='adj'?ACELL:CELL;its.forEach((it,i)=>out.push({k:'c_'+it,item:it,z,x:x0+i*w,y:y0,w,h:80}))}return out}
@@ -715,7 +715,7 @@ function zoneFrames(){return ZONES.map(([z,x0,y0])=>{const n=zoneItems(z).length
 const rectOf=k=>ST[k]||ST2[k]||ROOMS[k]||(k.startsWith('tank')?tankRect(+k.slice(4)):cells().find(c=>c.k===k));
 
 /* ================= actors & fx ================= */
-const P={x:280,y:1035,vx:0,vy:0,still:0,carry:[],kegRec:[],face:1,pickT:0,noPick:null,walk:0};
+const P={x:280,y:1120,vx:0,vy:0,still:0,carry:[],kegRec:[],face:1,pickT:0,noPick:null,walk:0};
 let customers=[],parts=[],flyers=[],labelFor=null,labelT=0,orderT=0;
 const BOUNCE={},RAYS={},TANKDROP={};
 const bounce=(k,a=1)=>BOUNCE[k]=Math.max(BOUNCE[k]||0,a);
@@ -1493,7 +1493,7 @@ function drawDecor(tt){
  const st=S.up.stage;
  const plant=(x,y)=>{rr(x-8,y-10,16,12,3,'#b5652b',1);cx.beginPath();cx.arc(x-5,y-16,7,0,7);cx.arc(x+5,y-17,7,0,7);cx.arc(x,y-24,7,0,7);cx.fillStyle='#5fa83a';cx.fill();ol(2)};
  const barrel=(x,y)=>{rr(x-10,y-24,20,24,6,'#a8743f',1);cx.fillStyle='#6b4a2a';cx.fillRect(x-10,y-18,20,3);cx.fillRect(x-10,y-8,20,3)};
- plant(18,490);barrel(540,250);plant(20,780);plant(540,1050);barrel(20,1050);plant(1100,250);plant(1100,780);plant(1100,1050);barrel(-540,490);plant(-540,1050);plant(-540,250);plant(-40,780);
+ plant(18,630);plant(20,900);plant(540,1160);barrel(20,1180);plant(1100,640);plant(1100,900);plant(1100,1300);barrel(-540,630);plant(-540,1300);plant(-40,900);
  if(st>=4){rr(430,2,120,28,6,'#3a8ee5',1);cx.fillStyle='#fff';cx.font='bold 11px system-ui';cx.textAlign='center';cx.fillText('🚚 SHIPPING DOCK',490,20)}
 }
 function person(x,y,body,hat,walk,face,role,crown){
@@ -1524,16 +1524,16 @@ function draw(tt){
  cx.setTransform(DPR*SC,0,0,DPR*SC,DPR*(VW/2-cam.x*SC+shx),DPR*(VH/2-cam.y*SC+shy));
  cx.fillStyle=FLOOR[S.up.stage];cx.fillRect(XMIN,0,W-XMIN,HH);
  cx.strokeStyle='rgba(120,100,70,.08)';cx.lineWidth=1;cx.beginPath();for(let gx=0;gx<=W;gx+=40){cx.moveTo(gx,0);cx.lineTo(gx,HH)}for(let gy=0;gy<=HH;gy+=40){cx.moveTo(0,gy);cx.lineTo(W,gy)}cx.stroke();
- if(S.up.stage>=4){cx.strokeStyle='rgba(240,190,30,.5)';cx.lineWidth=4;cx.setLineDash([16,10]);cx.beginPath();[240,490,760,1020].forEach(y=>{cx.moveTo(10,y);cx.lineTo(W-10,y)});cx.stroke();cx.setLineDash([])}
+ if(S.up.stage>=4){cx.strokeStyle='rgba(240,190,30,.5)';cx.lineWidth=4;cx.setLineDash([16,10]);cx.beginPath();[275,425,845,945,1150].forEach(y=>{cx.moveTo(10,y);cx.lineTo(W-10,y)});cx.stroke();cx.setLineDash([])}
  {rr(XMIN+10,30,W-XMIN-20,240,14,'#4a3226');/* v3：タップルームは夜のバー */cx.fillStyle='#3a271d';cx.fillRect(XMIN+10,30,W-XMIN-20,46);
  for(let wx=XMIN+60;wx<W-40;wx+=260){rr(wx,40,70,28,6,'#2c3e63',1);cx.fillStyle='#fbe7a1';cx.globalAlpha=.25;cx.fillRect(wx+4,44,62,20);cx.globalAlpha=1}
  cx.strokeStyle='#2b2420';cx.lineWidth=1.5;cx.beginPath();for(let lx=XMIN+20;lx<W-20;lx+=40){cx.moveTo(lx,78);cx.quadraticCurveTo(lx+20,90,lx+40,78)}cx.stroke();
- for(let lx=XMIN+40,i=0;lx<W-20;lx+=40,i++){const tw=.6+.4*Math.sin(tt*2+i);cx.globalAlpha=tw;circ(lx,86,4,['#ffd23f','#e5483a','#2e9e4f','#3a8ee5'][i%4]);cx.globalAlpha=1}}rr(XMIN+10,500,W-XMIN-20,230,14,'rgba(200,117,51,.07)');rr(XMIN+10,820,W-XMIN-20,180,14,'rgba(46,158,79,.06)');if(zoneItems('adj').length)rr(10,1030,550,190,14,'rgba(176,71,138,.06)');rr(10,1240,W-20,210,14,'rgba(107,74,42,.07)');
+ for(let lx=XMIN+40,i=0;lx<W-20;lx+=40,i++){const tw=.6+.4*Math.sin(tt*2+i);cx.globalAlpha=tw;circ(lx,86,4,['#ffd23f','#e5483a','#2e9e4f','#3a8ee5'][i%4]);cx.globalAlpha=1}}rr(XMIN+10,280,W-XMIN-20,140,14,'rgba(58,142,229,.06)');rr(XMIN+10,430,W-XMIN-20,410,14,'rgba(200,117,51,.07)');rr(XMIN+10,950,W-XMIN-20,180,14,'rgba(46,158,79,.06)');rr(XMIN+10,1160,W-XMIN-20,180,14,'rgba(176,71,138,.06)');
  cx.fillStyle=S.up.stage?'#b9a58a':'#c9a27a';cx.fillRect(XMIN,0,W-XMIN,34);cx.strokeStyle='rgba(90,60,30,.25)';cx.lineWidth=1;for(let yy=8;yy<34;yy+=9){cx.beginPath();cx.moveTo(XMIN,yy);cx.lineTo(W,yy);cx.stroke()}
  cx.fillStyle=OUT;cx.font='900 13px system-ui';cx.textAlign='center';cx.fillText(STG().ic+' '+N(STG().n),W/2,23);
  if(rushT>0){cx.fillStyle=`rgba(255,170,40,${.10+.06*Math.sin(tt*8)})`;cx.fillRect(XMIN+10,30,W-XMIN-20,240)}
- cx.strokeStyle='#b8c0c6';cx.lineWidth=5;cx.lineCap='round';cx.beginPath();cx.moveTo(100,630);cx.lineTo(140,630);cx.moveTo(230,630);cx.lineTo(262,630);cx.moveTo(358,640);cx.lineTo(400,640);
- cx.moveTo(470,625);cx.lineTo(540,625);cx.lineTo(540,470);cx.lineTo(206,470);for(let i=0;i<Math.min(4,S.up.tanks);i++){cx.moveTo(206+i*92,470);cx.lineTo(206+i*92,455)}if(S.up.tanks>4){cx.moveTo(206,470);cx.lineTo(-484,470);for(let i=4;i<Math.min(8,S.up.tanks);i++){const px=-484+(i-4)*92;cx.moveTo(px,470);cx.lineTo(px,455)}}if(S.up.tanks>8){cx.moveTo(540,470);cx.lineTo(912,470);for(let i=8;i<S.up.tanks;i++){const px=636+(i-8)*92;cx.moveTo(px,470);cx.lineTo(px,455)}}
+ cx.strokeStyle='#b8c0c6';cx.lineWidth=5;cx.lineCap='round';cx.beginPath();cx.moveTo(100,760);cx.lineTo(140,760);cx.moveTo(230,760);cx.lineTo(262,760);cx.moveTo(358,770);cx.lineTo(400,770);
+ cx.moveTo(470,757);cx.lineTo(540,757);cx.lineTo(540,640);cx.lineTo(206,640);for(let i=0;i<Math.min(4,S.up.tanks);i++){cx.moveTo(206+i*92,640);cx.lineTo(206+i*92,625)}if(S.up.tanks>4){cx.moveTo(206,640);cx.lineTo(-484,640);for(let i=4;i<Math.min(8,S.up.tanks);i++){const px=-484+(i-4)*92;cx.moveTo(px,640);cx.lineTo(px,625)}}if(S.up.tanks>8){cx.moveTo(540,640);cx.lineTo(912,640);for(let i=8;i<S.up.tanks;i++){const px=636+(i-8)*92;cx.moveTo(px,640);cx.lineTo(px,625)}}
  if(S.rooms.bh2){cx.moveTo(-450,630);cx.lineTo(-410,630);cx.moveTo(-320,630);cx.lineTo(-288,630);cx.moveTo(-192,640);cx.lineTo(-150,640);cx.moveTo(-80,625);cx.lineTo(-40,625);cx.lineTo(-40,470)}
  if(S.rooms.bh3){cx.moveTo(670,630);cx.lineTo(710,630);cx.moveTo(800,630);cx.lineTo(832,630);cx.moveTo(928,640);cx.lineTo(970,640);cx.moveTo(1040,625);cx.lineTo(1080,625);cx.lineTo(1080,470);cx.lineTo(912,470)}cx.stroke();
  drawDecor(tt);
@@ -1726,7 +1726,7 @@ function renderOther(){
  <div class="set">👀 ${L('簡易表示（積み荷を省略）','Simple view (fewer stacks)')}<span class="sp"><button id="s_simple" class="${S.simple?'on':''}">${S.simple?'ON':'OFF'}</button></span></div>
  <div class="set">📊 ${L('累計売上','Total sales')}<span class="sp">🪙 ${fmt(S.totalEarn)} · 🍺 ${fmt(S.sold)}</span></div>
  <div class="set">📖 ${L('遊び方','How to play')}<span class="sp"><button id="s_help">${L('見る','Show')}</button></span></div>
- <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 13:55</div>
+ <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 14:20</div>
  <div class="set">↩️ ${L('最初から','Restart')}<span class="sp"><button id="s_rst">${L('リセット','Reset')}</button></span></div>`;
  h+=`<div class="hd">📖 ${L('ガイド','Guide')}</div>`+guideHTML();
  $('list').innerHTML=ico(h);
@@ -1856,7 +1856,7 @@ function hardReset(){ // 再読み込みせず、その場で最初から
  const keep={snd:S.snd,vol:S.vol,lang,zoom:S.zoom};
  try{localStorage.removeItem('brewworks_v1')}catch(_){}
  freshS(keep);freshR();NPC.length=0;customers=[];flyIt=[];floaters=[];flyers=[];trucks=[];parts=[];
- Object.assign(P,{x:280,y:1035,carry:[],kegRec:[],serving:false,noPick:null});
+ Object.assign(P,{x:280,y:1120,carry:[],kegRec:[],serving:false,noPick:null});
  boostT=0;rushT=0;combo=0;comboT=0;earnWin=[];shownCoins=0;hadSave=false;
  for(const k in TANKDROP)delete TANKDROP[k];
  save();$('sh_up').classList.remove('on');flash();banner('🏠 '+N(STAGES[0].n),L('最初からスタート！','Fresh start!'));sfx.build();hud();
