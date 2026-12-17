@@ -535,7 +535,7 @@ const ROOMS={
  bh3:{x:600,y:540,w:440,h:120,cost:1.2e6,st:3,ic:'🏭',n:['第3ブリューハウス','Third brewhouse'],d:['仕込みラインが3本に','A third brew line']},
  ysilo:{x:600,y:840,w:210,h:120,cost:1.2e6,st:3,ic:'🧫',n:['酵母サイロ','Yeast silo'],d:['酵母を入れるとタンクへ自動投入','Fill with yeast; pitches the tanks']},
  asilo:{x:830,y:840,w:210,h:120,cost:1.5e6,st:3,ic:'🍫',n:['副原料サイロ','Adjunct silo'],d:['副原料を入れると自動投入','Fill with adjuncts; auto-adds them']},
- cold:{x:600,y:1060,w:440,h:100,cost:3e5,st:1,ic:'🧊',n:['大型冷蔵庫','Walk-in cooler'],d:['できた樽が自動で入る。鮮度が止まり、冷蔵庫へ自動補充','Finished kegs go here, stay fresh, refill the cooler']},
+ cold:{x:580,y:1260,w:400,h:90,cost:3e5,st:1,ic:'🧊',n:['大型冷蔵庫','Walk-in cooler'],d:['できた樽が自動で入る。鮮度が止まり、冷蔵庫へ自動補充','Finished kegs go here, stay fresh, refill the cooler']},
  // 真ん中（最初の工場）
  dock:{x:300,y:1270,w:230,h:80,cost:6e4,st:0,ic:'📦',n:['出荷ドック','Shipping dock'],d:['特注の樽を届ける・余りは卸','Deliver orders, ship the rest']},
  barrel:{x:30,y:1270,w:230,h:80,cost:2.5e5,st:1,ic:'🪵',n:['熟成庫','Barrel room'],d:['樽を寝かせると価値が上がる','Age kegs to raise their value']}};
@@ -1168,8 +1168,8 @@ function roomAction(k){const r=ROOMS[k],c=r?cen(r):null;
  if(SILOZ[k]){R.sil=R.sil||{};const z=SILOZ[k],i=P.carry.findIndex(x=>ITEMS[x]&&ITEMS[x].z===z);
   if(i>=0&&(R.sil[k]||0)<siloCap()){P.carry.splice(i,1);R.sil[k]=(R.sil[k]||0)+4;P.pickT=.08;sfx.put();bounce(k,.3)}return true}
  if(k==='cold'){R.cold=R.cold||[];const capC=coldCap();
-  if(kegIdx()>=0&&R.cold.length<capC){const u=takeKeg();R.cold.push({u,at:S.clock||0});P.pickT=.2;P.noPick=k;sfx.put();bounce('cold',.4);return true}
-  if(!P.carry.length&&R.cold.length&&P.noPick!==k){const x=R.cold.pop();P.carry.push('keg');P.kegRec.push(mkU(x.u,kq(x.u),ka(x.u),kn(x.u),kborn(x.u)+((S.clock||0)-x.at)));P.pickT=.3;sfx.pop(5)}
+  // 近づくと自動で取り出す（ここへ樽を入れることはない）。持てるだけ続けて取る
+  if(R.cold.length&&P.carry.every(x=>x==='keg')&&P.carry.length<cap()){const x=R.cold.shift();P.carry.push('keg');P.kegRec.push(mkU(x.u,kq(x.u),ka(x.u),kn(x.u),kborn(x.u)+((S.clock||0)-x.at)));P.pickT=.12;sfx.pop(P.carry.length+2);bounce('cold',.3)}
   return true}
  if(k==='qc'){if(kegIdx()>=0&&!qcOpen&&P.noPick!==k){const u=P.kegRec[P.kegRec.length-1];P.noPick=k;showQC(kb(u))}return true}
  if(k==='train'){if(P.still>.3&&S.staff.length){R.trT=(R.trT||0)+.5;P.pickT=.5;S.staff.forEach((s,i)=>{if(NPC[i])gainXP(s,i)});if(Math.random()<.4)floatText(c.x,c.y-40,'🎓 '+L('講習中','Training')+' +XP','#7cf',14,.9)}return true}
@@ -1726,7 +1726,7 @@ function renderOther(){
  <div class="set">👀 ${L('簡易表示（積み荷を省略）','Simple view (fewer stacks)')}<span class="sp"><button id="s_simple" class="${S.simple?'on':''}">${S.simple?'ON':'OFF'}</button></span></div>
  <div class="set">📊 ${L('累計売上','Total sales')}<span class="sp">🪙 ${fmt(S.totalEarn)} · 🍺 ${fmt(S.sold)}</span></div>
  <div class="set">📖 ${L('遊び方','How to play')}<span class="sp"><button id="s_help">${L('見る','Show')}</button></span></div>
- <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 12:45</div>
+ <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 13:55</div>
  <div class="set">↩️ ${L('最初から','Restart')}<span class="sp"><button id="s_rst">${L('リセット','Reset')}</button></span></div>`;
  h+=`<div class="hd">📖 ${L('ガイド','Guide')}</div>`+guideHTML();
  $('list').innerHTML=ico(h);
