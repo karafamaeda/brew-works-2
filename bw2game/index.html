@@ -46,7 +46,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#e9e1d3;font-family:sy
 .badge.on{display:block}
 .sheet{position:fixed;inset:0;background:rgba(30,20,10,.45);display:none;z-index:10;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
-.chip.pk{display:inline-block!important;width:auto!important;flex:none;border:2px solid #3a2e25;background:#fff;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:900;color:#3a2e25}.chip.pk.on{background:#f5c542}.chip.pk.lots{background:#e0952a;color:#fff}
+.chip.pk{display:inline-block!important;width:auto!important;flex:none;border:2px solid #3a2e25;background:#fff;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:900;color:#3a2e25}.chip.pk.on{background:#f5c542}.chip.pk.lots{background:#e0952a;color:#fff}.buy.plglow{background:#8e5ad6!important;color:#fff;animation:plg 1s ease-in-out infinite}@keyframes plg{0%,100%{box-shadow:0 0 0 0 rgba(179,136,255,.9)}50%{box-shadow:0 0 18px 6px rgba(255,214,90,.95);transform:scale(1.03)}}
 .panel{background:#fffaf2;width:100%;max-width:520px;height:84%;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden}
 .ph{display:flex;align-items:center;padding:12px 12px 8px;font-weight:900;font-size:17px}
 .ph button{margin-left:auto;border:none;background:#eee3d2;border-radius:50%;width:38px;height:38px;font-size:18px;color:#5a4d3e}
@@ -792,15 +792,16 @@ function pilotScore(r,pk){ // null=当てはまらない / 数=近さ
  const extra=[];for(const k of ids)if(!named.has(k)){if(PI[k][0]==='yeast'||PI[k][0]==='adj'||PHARD.has(k))extra.push(k);else s-=1}
  for(const t of toks(r.nice))if(tokOK(t,pk))s+=1;
  return {s,miss,extra}}
-const pilotPool=()=>RECIPES.filter(r=>r.id!=='ba'&&r.must&&r.st<=S.up.stage);
+const PREACH=()=>Math.min(4,S.up.stage+1);   // 試作では1つ先の規模のスタイルまで作れる（ノーヒント）
+const pilotPool=()=>RECIPES.filter(r=>r.id!=='ba'&&r.must&&r.st<=PREACH());
 const pilotRecs=()=>pilotPool().filter(r=>r.id!=='pale');
 function pilotJudge(pk){const ids=Object.keys(pk).filter(k=>pk[k]>0);
  if(!ids.some(k=>PI[k][0]==='yeast'||k==='brett'))return {none:'yeast'};
  if(!ids.some(k=>PI[k][0]==='malt'))return {none:'malt'};
  let best=null,fut=null,near=null;const better=(a,r,s)=>!a||s>a.s||(s===a.s&&r.st<a.r.st);
  for(const r of RECIPES.filter(r=>r.id!=='ba'&&r.must)){const sc=pilotScore(r,pk);if(!sc)continue;
-  if(!sc.bad&&!sc.miss.length&&!sc.extra.length){if(r.st<=S.up.stage){if(better(best,r,sc.s))best={r,s:sc.s}}else if(better(fut,r,sc.s))fut={r,s:sc.s}}
-  else{const d=sc.miss.length+(sc.extra?sc.extra.length:0)+(sc.bad?1:0);if(d===1&&r.st<=S.up.stage&&!S.up['rec_'+r.id]&&r.id!=='pale'&&(!near||sc.s>near.s))near={r,s:sc.s||0,sc}}}
+  if(!sc.bad&&!sc.miss.length&&!sc.extra.length){if(r.st<=PREACH()){if(better(best,r,sc.s))best={r,s:sc.s}}else if(better(fut,r,sc.s))fut={r,s:sc.s}}
+  else{const d=sc.miss.length+(sc.extra?sc.extra.length:0)+(sc.bad?1:0);if(d===1&&r.st<=PREACH()&&!S.up['rec_'+r.id]&&r.id!=='pale'&&(!near||sc.s>near.s))near={r,s:sc.s||0,sc}}}
  return {best:best||fut,near}}
 const tokName=t=>t.split('|').map(a=>{const m=a.match(/^([a-z_]+)([+-]?)$/);return N(PI[m[1]].slice(1))+(PI[m[1]][0]==='yeast'?L('酵母',' yeast'):'')+(m[2]==='+'?L('たっぷり',' (lots)'):m[2]==='-'?L('少し',' (a little)'):'')}).join(L('か',' or '));
 const KEYSKIP=new Set(['pale','pils','bitter','y_us','y_uk']);
@@ -810,6 +811,8 @@ const pilotMustPick=r=>{const o={};for(const t of toks(r.must)){const a=t.split(
 const pilotItems=()=>{const o=new Set(['pale','bitter','y_us']);for(const r of pilotPool())for(const k of [...tokIds(r.must),...tokIds(r.nice)])o.add(k);return Object.keys(PI).filter(k=>o.has(k))};
 const pilotFee=()=>0; // 試作はお金がかからない（オーナー決定 2026-12-17）
 let pilotPick={pale:1,bitter:1,y_us:1};
+const pilotNew=pk=>{const J=pilotJudge(pk);return J.best&&J.best.r.st<=PREACH()&&J.best.r.id!=='pale'&&!S.up['rec_'+J.best.r.id]?J.best.r:null};
+const hintTx=r=>{const t=toks(r.must);let hi=t.findIndex(x=>tokIds(x).some(k=>PI[k][0]==='yeast'));if(hi<0)hi=t.length-1;return t.map((x,i)=>i===hi?'？':tokName(x)).join('・')};
 const pkKey=pk=>Object.keys(pk).filter(k=>pk[k]>0).sort().map(k=>k+(pk[k]>1?'+':'')).join(',');
 const triedTx=v=>v==='nofer'?L('発酵しなかった','Did not ferment'):v==='nomalt'?L('ビールにならなかった','Not a beer'):v==='nameless'?L('名もなきビール','A nameless beer'):v&&v.startsWith('fut:')?L('「'+N(recOf(v.slice(4)).n)+'」っぽい（まだ作れない）','"'+N(recOf(v.slice(4)).n)+'"-ish (not yet)'):v?N(recOf(v).n):'';
 function openPilot(){if(SIM)return;$('sh_pilot').classList.add('on');renderPilot()}
@@ -819,18 +822,19 @@ function pilotTap(k){const g=PI[k][0],v=pilotPick[k]||0;
  else if(P3(g)){if(v>=2)delete pilotPick[k];else pilotPick[k]=v+1}
  else{if(v)delete pilotPick[k];else pilotPick[k]=1}}
 function renderPilot(){const box=$('pl_list');const pl=R.pilot,busy=pl&&pl.t>0,fee=pilotFee(),lk=pilotRecs().filter(r=>!S.up['rec_'+r.id]),its=pilotItems();
- let h=`<div class="set" style="font-weight:700;font-size:12.5px;color:#6b5a48">${L('材料を選んで試作。麦芽・ホップ・副原料はもう一度タップで「たっぷり」。いちばん近いスタイルができて、新しいものなら本番で作れるようになる。','Pick ingredients and brew a test. Tap malt/hops/adjuncts again for "lots". You get the closest style; new ones can then be brewed for real.')}</div>`;
+ let h=`<div class="set" style="font-weight:700;font-size:12.5px;color:#6b5a48">${L('材料を選んで、新しいレシピができる組み合わせになると試作ボタンが光る。麦芽・ホップ・副原料はもう一度タップで「たっぷり」。','Pick ingredients; the brew button lights up when the mix makes a new recipe. Tap malt/hops/adjuncts again for "lots".')}</div>`;
  for(const [g,gn] of PG){const a=its.filter(k=>PI[k][0]===g);if(!a.length)continue;
   h+=`<div class="hd">${N(gn)}</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">`+a.map(k=>{const v=pilotPick[k]||0;return `<button class="chip pk${v?' on':''}${v>=2?' lots':''}" data-pk="${k}" ${busy?'disabled':''}>${N(PI[k].slice(1))}${v&&P3(g)?(v>=2?L('・たっぷり',' ×2'):L('・少し','')):''}</button>`}).join('')+`</div>`}
  if(pl&&pl.msg)h+=`<div class="it big"><div class="tx"><b>${esc(pl.msg)}</b>${pl.sub?`<span>${esc(pl.sub)}</span>`:''}</div></div>`;
  {const tv=(S.pilotTried||{})[pkKey(pilotPick)];h+=`<div class="set" style="display:flex;gap:8px;align-items:center;font-size:13px"><span style="flex:1">${tv?'📒 '+L('この組み合わせ：','This mix: ')+'<b>'+esc(triedTx(tv))+'</b>':'🆕 '+L('まだ試していない組み合わせ','Not tried yet')}</span><button class="buy" id="pl_reset" style="min-width:0;padding:6px 12px;font-size:12px;background:#9aa3a8" ${busy?'disabled':''}>${L('リセット','Reset')}</button></div>`}
- h+=`<button class="buy" id="pl_go" style="width:100%;height:50px;font-size:16px;margin:4px 0 8px" ${busy||!lk.length||S.coins<fee?'disabled':''}>${busy?L('試作中… ','Brewing… ')+Math.ceil(pl.t)+'s':!lk.length?L('この規模のスタイルは全部見つけた！','All styles found for this scale!'):L('試作する（'+PILOT_T+'秒）','Brew a test ('+PILOT_T+'s)')}</button>`;
- h+=`<div class="hd">📝 ${L('まだ見つけていないスタイル','Styles to find')}（${lk.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.6">`+lk.map(r=>`<div style="margin:2px 0"><b>${esc(N(r.n))}</b>　<span style="color:#8a7a68">${L('決め手：','key: ')}${esc(tokName(keyTok(r)))}</span></div>`).join('')+`</div>`;
+ {const nr=busy?null:pilotNew(pilotPick);h+=`<button class="buy${nr?' plglow':''}" id="pl_go" style="width:100%;height:54px;font-size:16px;margin:4px 0 8px" ${busy||!nr?'disabled':''}>${busy?L('試作中… ','Brewing… ')+Math.ceil(pl.t)+'s':!lk.length?L('今作れるスタイルは全部見つけた！','All styles found for now!'):nr?'✨ '+L('新しいレシピができそう！ 試作する','A new recipe! Brew it'):L('この組み合わせでは新しいレシピはできない','No new recipe from this mix')}</button>`}
+ {const now=lk.filter(r=>r.st<=S.up.stage),nx=lk.filter(r=>r.st>S.up.stage);
+  h+=`<div class="hd">📝 ${L('まだ見つけていないスタイル','Styles to find')}（${lk.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.6">`+now.map(r=>`<div style="margin:2px 0"><b>${esc(N(r.n))}</b>　<span style="color:#8a7a68">${esc(hintTx(r))}</span></div>`).join('')+(nx.length?`<div style="margin:6px 0 2px;color:#8e5ad6;font-weight:800">${L('ちょっと先のスタイル（ヒントなし）','A bit further ahead (no hints)')}</div>`+nx.map(r=>`<div style="margin:2px 0"><b>${esc(N(r.n))}</b>　<span style="color:#b0a290">？？？</span></div>`).join(''):'')+`</div>`}
  const fd=pilotPool().filter(r=>r.id==='pale'||S.up['rec_'+r.id]);
  h+=`<div class="hd">✅ ${L('見つけたスタイル','Found')}（${fd.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.6">`+fd.map(r=>`<div style="margin:2px 0"><b>${esc(N(r.n))}</b>　<span style="color:#8a7a68">${esc(toks(r.must).map(tokName).join('・'))}</span></div>`).join('')+`</div>`;
  {const tr=Object.entries(S.pilotTried||{}).reverse();if(tr.length)h+=`<div class="hd">📒 ${L('試した組み合わせ','Tried mixes')}（${tr.length}）</div><div class="set" style="display:block;font-size:12px;line-height:1.5">`+tr.map(([k,v])=>`<div data-tk="${esc(k)}" style="margin:3px 0;padding:6px 8px;background:#fff;border-radius:10px;cursor:pointer"><b style="color:${v==='nameless'||v==='nofer'||v==='nomalt'?'#9a8b78':'#3a2e25'}">${esc(triedTx(v))}</b><br><span style="color:#8a7a68">${esc(k.split(',').map(x=>N(PI[x.replace('+','')].slice(1))+(x.endsWith('+')?L('たっぷり','×2'):'')).join('・'))}</span></div>`).join('')+`</div>`}
  box.innerHTML=ico(h);
- box.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{pilotTap(b.dataset.pk);sfx.tap();renderPilot()});
+ box.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const was=!!pilotNew(pilotPick);pilotTap(b.dataset.pk);if(!was&&pilotNew(pilotPick))SND.se.good();else sfx.tap();renderPilot()});
  box.querySelectorAll('[data-tk]').forEach(e=>e.onclick=()=>{if(R.pilot&&R.pilot.t>0)return;pilotPick={};for(const x of e.dataset.tk.split(','))pilotPick[x.replace('+','')]=x.endsWith('+')?2:1;sfx.tap();renderPilot();$('pl_go')&&$('pl_go').scrollIntoView({block:'center'})});
  {const rs=$('pl_reset');if(rs)rs.onclick=()=>{pilotPick={};sfx.tap();renderPilot()}}
  const g=$('pl_go');if(g)g.onclick=()=>{const f=pilotFee();if(S.coins<f)return;S.coins-=f;R.pilot={pick:{...pilotPick},t:PILOT_T,msg:''};SND.se.ok();renderPilot()}}
@@ -1726,7 +1730,7 @@ function renderOther(){
  <div class="set">👀 ${L('簡易表示（積み荷を省略）','Simple view (fewer stacks)')}<span class="sp"><button id="s_simple" class="${S.simple?'on':''}">${S.simple?'ON':'OFF'}</button></span></div>
  <div class="set">📊 ${L('累計売上','Total sales')}<span class="sp">🪙 ${fmt(S.totalEarn)} · 🍺 ${fmt(S.sold)}</span></div>
  <div class="set">📖 ${L('遊び方','How to play')}<span class="sp"><button id="s_help">${L('見る','Show')}</button></span></div>
- <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-17 14:20</div>
+ <div class="set" style="font-size:11px;color:#8a7d6b">${L('版','Build')} 2026-12-18 12:10</div>
  <div class="set">↩️ ${L('最初から','Restart')}<span class="sp"><button id="s_rst">${L('リセット','Reset')}</button></span></div>`;
  h+=`<div class="hd">📖 ${L('ガイド','Guide')}</div>`+guideHTML();
  $('list').innerHTML=ico(h);
