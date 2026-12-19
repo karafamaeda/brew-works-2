@@ -10,7 +10,10 @@ export type GameInput =
   | { kind: 'drag-end'; x: number; y: number; vx: number; vy: number }
   | { kind: 'swipe'; x: number; y: number; dx: number; dy: number; vx: number; vy: number; x0: number; y0: number }
   | { kind: 'wheel'; x: number; y: number; dx: number; dy: number }
-  | { kind: 'down'; x: number; y: number };
+  | { kind: 'down'; x: number; y: number }
+  // 生の指の動き（ミニゲーム用。仕分けの前に必ず届く）
+  | { kind: 'move'; x: number; y: number }
+  | { kind: 'up'; x: number; y: number };
 
 export function attachPointer(canvas: HTMLCanvasElement, W: number, H: number, emit: (e: GameInput) => void, now = () => performance.now()) {
   let down: PointerSample | null = null;
@@ -43,6 +46,7 @@ export function attachPointer(canvas: HTMLCanvasElement, W: number, H: number, e
   canvas.addEventListener('pointermove', (e) => {
     if (!down || e.pointerId !== pid) return;
     const p = toLocal(e);
+    emit({ kind: 'move', x: p.x, y: p.y });
     recent.push(p);
     while (recent.length > 2 && p.t - recent[0].t > 80) recent.shift();
     if (!pressing && !dragging && classifyLive(down, p) === 'drag') dragging = true;
@@ -54,6 +58,7 @@ export function attachPointer(canvas: HTMLCanvasElement, W: number, H: number, e
     if (!down || e.pointerId !== pid) return;
     clearTimeout(timer);
     const up = toLocal(e);
+    emit({ kind: 'up', x: up.x, y: up.y });
     const ref = recent[0] ?? down;
     const dt = Math.max(1, up.t - ref.t);
     const vx = (up.x - ref.x) / dt, vy = (up.y - ref.y) / dt;

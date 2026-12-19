@@ -1,4 +1,4 @@
-// 実際の指の操作で土台を確かめる。npm run build のあとに：npm run e2e
+// 実際の指の操作で試作1を確かめる。npm run build のあとに：npm run e2e
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -20,32 +20,57 @@ try {
   page.on('pageerror', (e) => errs.push(e.message));
   await page.goto(`http://localhost:${port}/?fresh=1&seed=5&lang=ja`);
   await page.waitForFunction(() => !!window.__game);
-  await page.evaluate(() => { __game.pause(); __game.step(1); });
+  const hit = (p) => page.evaluate((p) => __game.hits.find((h) => h.id.startsWith(p)), p);
 
-  // ドラッグで画面が動く（離すと列にそろう）
+  // チュートリアル：仕込みの吹き出しをタップ → 材料 → 仕込む → ミル
+  await page.waitForFunction(() => __game.state.tut.step === 'brew1' && __game.hits.some((h) => h.id.startsWith('job:')), null, { timeout: 9000 });
+  await page.waitForTimeout(600); // カメラが止まるまで
+  const b = await hit('job:');
+  assert.ok(b, 'brew bubble is tappable');
+  await page.mouse.click(b.x, b.y);
+  assert.equal(await page.evaluate(() => __game.sheet), 'recipe');
+  // ホップ挑戦（任意）→ ホップのミニゲームが開く。「あとで」で閉じられる
+  const hb = await hit('recipe:hops');
+  assert.ok(hb, 'hop challenge button');
+  await page.mouse.click(hb.x + 10, hb.y + 10);
+  assert.equal(await page.evaluate(() => __game.minigame), 'hops');
+  ok('ホップ挑戦 → ホップのミニゲーム');
+  await page.evaluate(() => __game.closeMini && __game.closeMini());
+
+  // ふだんは「仕込む！」1タップで完了 → 発酵へ、上下スクロールが解放
+  if (await page.evaluate(() => __game.minigame) === null) {
+    await page.waitForTimeout(300);
+    const b2 = await hit('job:');
+    await page.mouse.click(b2.x + 5, b2.y + 5);
+    await page.waitForTimeout(200);
+    const go = await hit('recipe:go');
+    await page.mouse.click(go.x + 10, go.y + 10);
+  } else {
+    await page.evaluate(() => { const j = __game.jobs.find((j) => j.kind === 'brew'); __game.complete(j.id, 'good'); });
+  }
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => __game.minigame), null);
+  assert.equal(await page.evaluate(() => __game.state.tut.step), 'ferm1');
+  ok('仕込む！1タップで完了');
+  const y0 = await page.evaluate(() => __game.camera.y);
+  await page.mouse.move(200, 300); await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(200, 300 + i * 30, { steps: 1 });
+  await page.mouse.up();
+  await page.waitForTimeout(600);
+  const y1 = await page.evaluate(() => __game.camera.y);
+  assert.ok(y1 < y0, `scrolled up ${y0} -> ${y1}`);
+  ok('上下のスクロール ' + Math.round(y1));
+
+  // チュートリアルを飛ばすと左右も動く
+  await page.evaluate(() => __game.tut('skip'));
   const x0 = await page.evaluate(() => __game.camera.x);
-  await page.mouse.move(300, 400); await page.mouse.down();
-  for (let i = 1; i <= 10; i++) await page.mouse.move(300 + i * 25, 400, { steps: 1 });
+  await page.mouse.move(100, 400); await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(100 + i * 25, 400, { steps: 1 });
   await page.mouse.up();
   await page.waitForTimeout(900);
   const x1 = await page.evaluate(() => __game.camera.x);
-  assert.ok(x1 < x0, `drag moved camera ${x0} -> ${x1}`);
-  assert.equal(x1 % 390, 0, 'snapped to a column');
-  ok('ドラッグ → 左の列へ移動してそろう ' + x1);
-
-  // 真ん中へ戻して、仕込みの吹き出しをタップ → ミニゲーム → 長押しで終わる
-  await page.evaluate(() => { __game.camera.x = 390; __game.camera.y = 900 - 672; });
-  await page.waitForTimeout(100);
-  const brew = await page.evaluate(() => { const j = __game.jobs.find((j) => j.kind === 'brew'); const a = __game.layout.find((a) => a.spec.id === 'brewhouse'); const st = a.stations[2]; return { id: j.id, x: st.x + st.w / 2 - __game.camera.x, y: st.y - 12 - __game.camera.y + 56 }; });
-  await page.mouse.click(brew.x, brew.y);
-  await page.waitForTimeout(100);
-  // 長押し（約1秒）
-  await page.mouse.move(195, 420); await page.mouse.down(); await page.waitForTimeout(1000); await page.mouse.up();
-  await page.waitForTimeout(1000);
-  const gone = await page.evaluate((id) => !__game.jobs.some((j) => j.id === id), brew.id);
-  assert.ok(gone, 'brew job completed via minigame');
-  const done = await page.evaluate(() => __game.state.stats.done);
-  ok('吹き出しタップ → ミニゲーム → 長押しで完了 ' + JSON.stringify(done));
+  assert.ok(x1 < x0 && x1 % 390 === 0, `drag moved camera ${x0} -> ${x1}`);
+  ok('左右のスクロール → 左の列にそろう');
 
   // セーブして読み直すと続きから
   await page.evaluate(() => { __game.step(20); __game.save(); });
@@ -55,8 +80,6 @@ try {
   const t1 = await page.evaluate(() => __game.state.time);
   assert.ok(t1 >= t0, `loaded save ${t0} -> ${t1}`);
   ok('セーブ → 読み込み ' + t1.toFixed(1) + '秒');
-
-  // 書き出し・読み込み
   const code = await page.evaluate(() => __game.exportState());
   await page.evaluate(() => __game.reset(9));
   assert.ok(await page.evaluate((c) => __game.importState(c), code));

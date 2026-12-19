@@ -6,6 +6,7 @@ export const SAVE_KEY = 'bw2.save';
 export interface SaveFile { v: number; savedAt: number; state: GameState }
 
 /** 古い版のセーブを今の形に直す。版を上げたらここに1段足す。 */
+// 版1（土台の仮ループ）は形がちがいすぎるので読まない（試作1から版2）
 const MIGRATIONS: Record<number, (s: any) => any> = {
   // 1: (s) => ({ ...s, newField: 0, v: 2 }),
 };
